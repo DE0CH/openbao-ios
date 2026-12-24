@@ -104,7 +104,7 @@ final class OpenBaoUITests: XCTestCase {
         let searchField = app.searchFields.firstMatch
         XCTAssertTrue(searchField.waitForExistence(timeout: 5))
         searchField.tap()
-        searchField.typeText("apple")
+        searchField.typeText("apple\n")
         let ascResult = app.cells["secret-row-sensitive/infra/apple-asc"]
         XCTAssertTrue(ascResult.waitForExistence(timeout: 10))
         snap("08-secrets-global-search")
