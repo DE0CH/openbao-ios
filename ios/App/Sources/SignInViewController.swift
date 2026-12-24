@@ -118,6 +118,7 @@ final class SignInViewController: UIViewController, ASWebAuthenticationPresentat
         styleField(serverField, placeholder: "https://vault.deyaochen.com")
         serverField.text = KeychainStore.shared.serverURLString
         serverField.keyboardType = .URL
+        serverField.textContentType = .URL
         serverField.autocapitalizationType = .none
         serverField.autocorrectionType = .no
         serverField.accessibilityIdentifier = "signin-server-field"
@@ -139,8 +140,12 @@ final class SignInViewController: UIViewController, ASWebAuthenticationPresentat
 
         styleField(tokenField, placeholder: "s.xxxxx or hvs.xxxxx")
         tokenField.isSecureTextEntry = true
+        tokenField.textContentType = .oneTimeCode
         tokenField.autocapitalizationType = .none
         tokenField.autocorrectionType = .no
+        tokenField.spellCheckingType = .no
+        tokenField.smartQuotesType = .no
+        tokenField.smartDashesType = .no
         tokenField.accessibilityIdentifier = "signin-token-field"
 
         tokenSignInButton.accessibilityIdentifier = "signin-token-submit"

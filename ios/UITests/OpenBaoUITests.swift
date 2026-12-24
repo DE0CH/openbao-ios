@@ -7,6 +7,16 @@ final class OpenBaoUITests: XCTestCase {
     override func setUp() {
         super.setUp()
         continueAfterFailure = false
+        addUIInterruptionMonitor(withDescription: "System Alerts") { alert in
+            for label in ["Not Now", "Don’t Save", "Don't Save", "Cancel", "Allow"] {
+                let btn = alert.buttons[label]
+                if btn.exists {
+                    btn.tap()
+                    return true
+                }
+            }
+            return false
+        }
     }
 
     private func snap(_ name: String) {

@@ -224,6 +224,7 @@ enum ToastBanner {
 
             let banner = UIView()
             banner.translatesAutoresizingMaskIntoConstraints = false
+            banner.isUserInteractionEnabled = false
             banner.backgroundColor = isError ? Design.statusBad : Design.ink
             banner.layer.cornerRadius = 0
             banner.accessibilityIdentifier = "toast-banner"
