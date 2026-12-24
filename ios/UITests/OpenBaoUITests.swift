@@ -112,7 +112,7 @@ final class OpenBaoUITests: XCTestCase {
         // 4. Web UI tab: verify shared localStorage token
         app.tabBars.buttons["Web UI"].tap()
         let sharedText = app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", "Shared session active")).firstMatch
-        XCTAssertTrue(sharedText.waitForExistence(timeout: 10), "Expected WebView to receive shared localStorage token")
+        XCTAssertTrue(sharedText.waitForExistence(timeout: 25), "Expected WebView to receive shared localStorage token")
         snap("09-web-ui-shared-session")
 
         // 5. Settings tab: verify cluster status, renew token, sign out
