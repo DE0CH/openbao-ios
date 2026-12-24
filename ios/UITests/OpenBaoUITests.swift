@@ -63,7 +63,7 @@ final class OpenBaoUITests: XCTestCase {
         let reasonField = app.textFields["deny-reason-field-acc-gh-emerg-02"]
         XCTAssertTrue(reasonField.waitForExistence(timeout: 4))
         reasonField.tap()
-        reasonField.typeText("Use standard PR branch instead")
+        reasonField.typeText("Use standard PR branch instead\n")
         snap("03-approvals-deny-inline")
         app.buttons["confirm-deny-acc-gh-emerg-02"].tap()
         sleep(1)

@@ -38,6 +38,20 @@ final class ApprovalsViewController: UIViewController {
         navigationItem.rightBarButtonItem?.accessibilityIdentifier = "approvals-refresh-button"
 
         setupLayout()
+        NotificationCenter.default.addObserver(self, selector: #selector(handleKeyboardWillShow(_:)), name: UIResponder.keyboardWillShowNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(handleKeyboardWillHide(_:)), name: UIResponder.keyboardWillHideNotification, object: nil)
+    }
+
+    @objc private func handleKeyboardWillShow(_ note: Notification) {
+        guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+        let inset = max(0, frame.height - view.safeAreaInsets.bottom) + 12
+        scrollView.contentInset.bottom = inset
+        scrollView.verticalScrollIndicatorInsets.bottom = inset
+    }
+
+    @objc private func handleKeyboardWillHide(_ note: Notification) {
+        scrollView.contentInset.bottom = 0
+        scrollView.verticalScrollIndicatorInsets.bottom = 0
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -425,11 +439,15 @@ final class ApprovalsViewController: UIViewController {
                 reasonField.layer.borderColor = Design.rule.cgColor
                 reasonField.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 10, height: 44))
                 reasonField.leftViewMode = .always
+                reasonField.returnKeyType = .done
                 reasonField.heightAnchor.constraint(equalToConstant: Design.minTouch).isActive = true
                 reasonField.accessibilityIdentifier = "deny-reason-field-\(req.accessor)"
                 reasonField.addAction(UIAction { [weak self, weak reasonField] _ in
                     self?.denyReasonDraft = reasonField?.text ?? ""
                 }, for: .editingChanged)
+                reasonField.addAction(UIAction { [weak reasonField] _ in
+                    reasonField?.resignFirstResponder()
+                }, for: .editingDidEndOnExit)
                 stack.addArrangedSubview(reasonField)
 
                 let row = UIStackView()
