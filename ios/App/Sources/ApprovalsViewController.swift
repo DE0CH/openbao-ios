@@ -154,12 +154,19 @@ final class ApprovalsViewController: UIViewController {
     }
 
     private func tickCountdowns() {
+        guard !ttlLabels.isEmpty else { return }
         let now = Date()
         for req in allRequests {
             if let lbl = ttlLabels[req.accessor] {
                 let sec = req.currentTTLSeconds(now: now)
-                lbl.text = ApprovalRequest.formatTTL(sec)
-                lbl.textColor = sec <= 120 ? Design.statusBad : Design.ink
+                let formatted = ApprovalRequest.formatTTL(sec)
+                if lbl.text != formatted {
+                    lbl.text = formatted
+                }
+                let color = sec <= 120 ? Design.statusBad : Design.ink
+                if lbl.textColor != color {
+                    lbl.textColor = color
+                }
             }
         }
     }

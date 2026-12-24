@@ -38,7 +38,6 @@ final class SecretsViewController: UIViewController, UITableViewDataSource, UITa
         navigationItem.rightBarButtonItem = addBtn
 
         setupLayout()
-        loadFolder()
         if prefix.isEmpty {
             loadMounts()
         }

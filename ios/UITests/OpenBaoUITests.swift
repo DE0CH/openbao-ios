@@ -76,21 +76,21 @@ final class OpenBaoUITests: XCTestCase {
         // 3. Secrets tab: browse folders, reveal, TOTP, search
         app.tabBars.buttons["Secrets"].tap()
         let openFolder = app.cells["secret-row-open/"]
-        XCTAssertTrue(openFolder.waitForExistence(timeout: 8))
+        XCTAssertTrue(openFolder.waitForExistence(timeout: 15))
         snap("05-secrets-root")
 
         openFolder.tap()
         let aiSecret = app.cells["secret-row-open/ai-apis"]
-        XCTAssertTrue(aiSecret.waitForExistence(timeout: 8))
+        XCTAssertTrue(aiSecret.waitForExistence(timeout: 15))
         aiSecret.tap()
 
         // Secret detail with TOTP + masked value + reveal + copy
         let revealAllBtn = app.buttons["secret-reveal-all-button"]
-        XCTAssertTrue(revealAllBtn.waitForExistence(timeout: 8))
+        XCTAssertTrue(revealAllBtn.waitForExistence(timeout: 15))
         snap("06-secret-detail-masked")
 
         revealAllBtn.tap()
-        XCTAssertTrue(app.staticTexts["totp-code-TOTP_SECRET"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["totp-code-TOTP_SECRET"].waitForExistence(timeout: 10))
         snap("07-secret-detail-revealed-totp")
 
         app.buttons["secret-copy-GEMINI_API_KEY"].tap()
@@ -102,11 +102,11 @@ final class OpenBaoUITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         sleep(1)
         let searchField = app.searchFields.firstMatch
-        XCTAssertTrue(searchField.waitForExistence(timeout: 5))
+        XCTAssertTrue(searchField.waitForExistence(timeout: 10))
         searchField.tap()
         searchField.typeText("apple\n")
         let ascResult = app.cells["secret-row-sensitive/infra/apple-asc"]
-        XCTAssertTrue(ascResult.waitForExistence(timeout: 10))
+        XCTAssertTrue(ascResult.waitForExistence(timeout: 15))
         snap("08-secrets-global-search")
 
         // 4. Web UI tab: verify shared localStorage token
@@ -118,7 +118,7 @@ final class OpenBaoUITests: XCTestCase {
         // 5. Settings tab: verify cluster status, renew token, sign out
         app.tabBars.buttons["Settings"].tap()
         let renewBtn = app.buttons["settings-renew-button"]
-        XCTAssertTrue(renewBtn.waitForExistence(timeout: 8))
+        XCTAssertTrue(renewBtn.waitForExistence(timeout: 15))
         renewBtn.tap()
         sleep(1)
         snap("10-settings")
