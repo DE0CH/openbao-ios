@@ -180,10 +180,17 @@ struct SecretDetail: Equatable {
     let sortedKeys: [String]
 }
 
+struct RegisteredDevice: Equatable {
+    let id: String
+    let name: String
+    let environment: String
+    let updatedAt: String
+}
+
 struct DeviceRegistryStatus: Equatable {
     let apnsEnabled: Bool
     let deviceCount: Int
-    let devices: [(id: String, name: String, environment: String, updatedAt: String)]
+    let devices: [RegisteredDevice]
 }
 
 // MARK: - RFC 6238 TOTP Generator (Pure CryptoKit)

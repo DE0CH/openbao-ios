@@ -6,3 +6,4 @@ ios/build
 *.ipa
 *.xcarchive
 *.p8
+__pycache__/

@@ -296,7 +296,7 @@ final class OpenBaoClient {
         let enabled = data["apns_enabled"] as? Bool ?? false
         let rawDevices = data["devices"] as? [[String: Any]] ?? []
         let parsed = rawDevices.map { d in
-            (
+            RegisteredDevice(
                 id: d["device_id"] as? String ?? "",
                 name: d["device_name"] as? String ?? "iPhone",
                 environment: d["environment"] as? String ?? "production",

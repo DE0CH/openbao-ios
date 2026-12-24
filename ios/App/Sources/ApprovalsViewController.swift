@@ -79,11 +79,11 @@ final class ApprovalsViewController: UIViewController {
 
         pendingTabBtn.titleLabel?.font = Design.fontControl
         pendingTabBtn.accessibilityIdentifier = "approvals-filter-pending"
-        pendingTabBtn.addTarget(self, action: #selector(selectPending), for: .touchUpInside)
+        pendingTabBtn.addTarget(self, action: #selector(selectPendingFilter), for: .touchUpInside)
 
         allTabBtn.titleLabel?.font = Design.fontControl
         allTabBtn.accessibilityIdentifier = "approvals-filter-all"
-        allTabBtn.addTarget(self, action: #selector(selectAll), for: .touchUpInside)
+        allTabBtn.addTarget(self, action: #selector(selectAllFilter), for: .touchUpInside)
 
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         scrollView.alwaysBounceVertical = true
@@ -150,13 +150,13 @@ final class ApprovalsViewController: UIViewController {
         }
     }
 
-    @objc private func selectPending() {
+    @objc private func selectPendingFilter() {
         filterMode = .pending
         updateFilterButtons()
         renderList()
     }
 
-    @objc private func selectAll() {
+    @objc private func selectAllFilter() {
         filterMode = .all
         updateFilterButtons()
         renderList()
