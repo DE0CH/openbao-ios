@@ -1,0 +1,80 @@
+# XcodeGen spec (CI runs `xcodegen generate`; the .xcodeproj is not committed). No third-party packages, no secrets in git.
+name: OpenBao
+options:
+  bundleIdPrefix: dev.de0ch
+  deploymentTarget: { iOS: "18.0" }
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: S64YL394S3
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "$(BUILD_NUMBER)"
+    BUILD_NUMBER: "1"
+    SWIFT_VERSION: "5.9"
+targets:
+  OpenBao:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          - "OpenBao.entitlements"
+    entitlements:
+      path: App/OpenBao.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.de0ch.openbao
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: App/OpenBao.entitlements
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: OpenBao
+        CFBundleDevelopmentRegion: en
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        ITSAppUsesNonExemptEncryption: false
+        NSFaceIDUsageDescription: "Unlock OpenBao and confirm sensitive approval actions with Face ID."
+        UILaunchScreen:
+          UIColorName: Ground
+        UIViewControllerBasedStatusBarAppearance: true
+        UIBackgroundModes:
+          - remote-notification
+        CFBundleURLTypes:
+          - CFBundleTypeRole: Editor
+            CFBundleURLName: dev.de0ch.openbao.oidc
+            CFBundleURLSchemes:
+              - dev.de0ch.openbao
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Default
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        LSRequiresIPhoneOS: true
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+  OpenBaoUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: OpenBao
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.de0ch.openbao.uitests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  OpenBao:
+    build:
+      targets:
+        OpenBao: all
+        OpenBaoUITests: [test]
+    test:
+      targets: [OpenBaoUITests]

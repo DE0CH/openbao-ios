@@ -1,0 +1,8 @@
+.DS_Store
+ios/OpenBao.xcodeproj
+ios/DerivedData
+ios/build
+*.xcresult
+*.ipa
+*.xcarchive
+*.p8
