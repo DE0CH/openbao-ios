@@ -22,6 +22,8 @@ targets:
           - "OpenBao.entitlements"
     entitlements:
       path: App/OpenBao.entitlements
+      properties:
+        aps-environment: production
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.de0ch.openbao
