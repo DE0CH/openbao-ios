@@ -6,11 +6,11 @@ final class SignInViewController: UIViewController, ASWebAuthenticationPresentat
     private let scrollView = UIScrollView()
     private let stack = UIStackView()
     private let serverField = UITextField()
-    private let oidcButton = SwissButton(title: "Sign in with Google (OIDC)", style: .primary)
-    private let tokenToggleButton = SwissButton(title: "Use Token Instead", style: .secondary)
+    private let oidcButton = Design.makeButton(title: "Sign in with Google", systemImage: "person.badge.key.fill", style: .primary)
+    private let tokenToggleButton = Design.makeButton(title: "Use Token Instead", systemImage: "key.horizontal", style: .secondary)
     private let tokenContainer = UIStackView()
     private let tokenField = UITextField()
-    private let tokenSignInButton = SwissButton(title: "Sign in with Token", style: .primary)
+    private let tokenSignInButton = Design.makeButton(title: "Sign in with Token", systemImage: "arrow.right.circle.fill", style: .primary)
     private let statusLabel = UILabel()
     private let spinner = UIActivityIndicatorView(style: .medium)
 
@@ -30,7 +30,7 @@ final class SignInViewController: UIViewController, ASWebAuthenticationPresentat
 
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.axis = .vertical
-        stack.spacing = 0
+        stack.spacing = 18
         scrollView.addSubview(stack)
 
         NSLayoutConstraint.activate([
@@ -39,88 +39,68 @@ final class SignInViewController: UIViewController, ASWebAuthenticationPresentat
             scrollView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
 
-            stack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: 24),
-            stack.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor, constant: 16),
-            stack.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor, constant: -16),
-            stack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -24),
-            stack.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor, constant: -32)
+            stack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: 36),
+            stack.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor, constant: 20),
+            stack.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor, constant: -20),
+            stack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -28),
+            stack.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor, constant: -40)
         ])
 
-        // Header sheet
-        let headerSheet = makeSheet()
-        let mark = UIView()
-        mark.translatesAutoresizingMaskIntoConstraints = false
-        mark.backgroundColor = Design.ink
-        let innerMark = UIView()
-        innerMark.translatesAutoresizingMaskIntoConstraints = false
-        innerMark.backgroundColor = Design.statusOk
-        mark.addSubview(innerMark)
+        // Centered native iOS hero header with real app icon
+        let heroStack = UIStackView()
+        heroStack.axis = .vertical
+        heroStack.alignment = .center
+        heroStack.spacing = 10
+
+        let iconView = Design.makeAppIconView(size: 80)
 
         let titleLabel = UILabel()
-        titleLabel.translatesAutoresizingMaskIntoConstraints = false
         titleLabel.text = "OpenBao"
-        titleLabel.font = Design.fontBig
+        titleLabel.font = UIFont.systemFont(ofSize: 30, weight: .bold)
         titleLabel.textColor = Design.ink
+        titleLabel.textAlignment = .center
 
         let subtitleLabel = UILabel()
-        subtitleLabel.translatesAutoresizingMaskIntoConstraints = false
-        subtitleLabel.text = "Secrets manager and Control Group approvals."
+        subtitleLabel.text = "Secrets manager & Control Group approvals"
         subtitleLabel.font = Design.fontBody
         subtitleLabel.textColor = Design.muted
+        subtitleLabel.textAlignment = .center
         subtitleLabel.numberOfLines = 0
 
-        headerSheet.addSubview(mark)
-        headerSheet.addSubview(titleLabel)
-        headerSheet.addSubview(subtitleLabel)
+        heroStack.addArrangedSubview(iconView)
+        heroStack.setCustomSpacing(16, after: iconView)
+        heroStack.addArrangedSubview(titleLabel)
+        heroStack.setCustomSpacing(4, after: titleLabel)
+        heroStack.addArrangedSubview(subtitleLabel)
+        stack.addArrangedSubview(heroStack)
+        stack.setCustomSpacing(24, after: heroStack)
 
-        NSLayoutConstraint.activate([
-            mark.topAnchor.constraint(equalTo: headerSheet.topAnchor, constant: 20),
-            mark.leadingAnchor.constraint(equalTo: headerSheet.leadingAnchor, constant: 16),
-            mark.widthAnchor.constraint(equalToConstant: 28),
-            mark.heightAnchor.constraint(equalToConstant: 28),
-            innerMark.centerXAnchor.constraint(equalTo: mark.centerXAnchor),
-            innerMark.centerYAnchor.constraint(equalTo: mark.centerYAnchor),
-            innerMark.widthAnchor.constraint(equalToConstant: 10),
-            innerMark.heightAnchor.constraint(equalToConstant: 10),
-
-            titleLabel.centerYAnchor.constraint(equalTo: mark.centerYAnchor),
-            titleLabel.leadingAnchor.constraint(equalTo: mark.trailingAnchor, constant: 12),
-            titleLabel.trailingAnchor.constraint(equalTo: headerSheet.trailingAnchor, constant: -16),
-
-            subtitleLabel.topAnchor.constraint(equalTo: mark.bottomAnchor, constant: 12),
-            subtitleLabel.leadingAnchor.constraint(equalTo: headerSheet.leadingAnchor, constant: 16),
-            subtitleLabel.trailingAnchor.constraint(equalTo: headerSheet.trailingAnchor, constant: -16),
-            subtitleLabel.bottomAnchor.constraint(equalTo: headerSheet.bottomAnchor, constant: -20)
-        ])
-
-        stack.addArrangedSubview(headerSheet)
-        stack.setCustomSpacing(12, after: headerSheet)
-
-        // Form sheet
-        let formSheet = makeSheet()
+        // Rounded sign-in card
+        let formCard = Design.makeCard()
         let formStack = UIStackView()
         formStack.translatesAutoresizingMaskIntoConstraints = false
         formStack.axis = .vertical
         formStack.spacing = 12
-        formSheet.addSubview(formStack)
+        formCard.addSubview(formStack)
         NSLayoutConstraint.activate([
-            formStack.topAnchor.constraint(equalTo: formSheet.topAnchor, constant: 16),
-            formStack.leadingAnchor.constraint(equalTo: formSheet.leadingAnchor, constant: 16),
-            formStack.trailingAnchor.constraint(equalTo: formSheet.trailingAnchor, constant: -16),
-            formStack.bottomAnchor.constraint(equalTo: formSheet.bottomAnchor, constant: -16)
+            formStack.topAnchor.constraint(equalTo: formCard.topAnchor, constant: 18),
+            formStack.leadingAnchor.constraint(equalTo: formCard.leadingAnchor, constant: 16),
+            formStack.trailingAnchor.constraint(equalTo: formCard.trailingAnchor, constant: -16),
+            formStack.bottomAnchor.constraint(equalTo: formCard.bottomAnchor, constant: -18)
         ])
 
         let serverTitle = UILabel()
         serverTitle.text = "Server URL"
-        serverTitle.font = Design.fontLabel
+        serverTitle.font = Design.fontLabelBold
         serverTitle.textColor = Design.muted
 
-        styleField(serverField, placeholder: "https://vault.deyaochen.com")
+        Design.styleTextField(serverField, placeholder: "https://vault.deyaochen.com", mono: true)
         serverField.text = KeychainStore.shared.serverURLString
         serverField.keyboardType = .URL
         serverField.textContentType = .URL
         serverField.autocapitalizationType = .none
         serverField.autocorrectionType = .no
+        serverField.returnKeyType = .done
         serverField.accessibilityIdentifier = "signin-server-field"
 
         oidcButton.accessibilityIdentifier = "signin-oidc-button"
@@ -135,10 +115,10 @@ final class SignInViewController: UIViewController, ASWebAuthenticationPresentat
 
         let tokenTitle = UILabel()
         tokenTitle.text = "OpenBao Token"
-        tokenTitle.font = Design.fontLabel
+        tokenTitle.font = Design.fontLabelBold
         tokenTitle.textColor = Design.muted
 
-        styleField(tokenField, placeholder: "s.xxxxx or hvs.xxxxx")
+        Design.styleTextField(tokenField, placeholder: "s.xxxxx or hvs.xxxxx", mono: true)
         tokenField.isSecureTextEntry = true
         tokenField.textContentType = .oneTimeCode
         tokenField.autocapitalizationType = .none
@@ -146,12 +126,13 @@ final class SignInViewController: UIViewController, ASWebAuthenticationPresentat
         tokenField.spellCheckingType = .no
         tokenField.smartQuotesType = .no
         tokenField.smartDashesType = .no
+        tokenField.returnKeyType = .go
         tokenField.accessibilityIdentifier = "signin-token-field"
 
         tokenSignInButton.accessibilityIdentifier = "signin-token-submit"
         tokenSignInButton.addTarget(self, action: #selector(signInWithToken), for: .touchUpInside)
 
-        tokenContainer.addArrangedSubview(Design.makeRule())
+        tokenContainer.addArrangedSubview(Design.makeSeparator())
         tokenContainer.addArrangedSubview(tokenTitle)
         tokenContainer.addArrangedSubview(tokenField)
         tokenContainer.addArrangedSubview(tokenSignInButton)
@@ -163,50 +144,40 @@ final class SignInViewController: UIViewController, ASWebAuthenticationPresentat
         statusLabel.accessibilityIdentifier = "signin-error-label"
 
         spinner.hidesWhenStopped = true
-        spinner.color = Design.ink
+        spinner.color = Design.accent
 
         formStack.addArrangedSubview(serverTitle)
+        formStack.setCustomSpacing(6, after: serverTitle)
         formStack.addArrangedSubview(serverField)
+        formStack.setCustomSpacing(16, after: serverField)
         formStack.addArrangedSubview(oidcButton)
         formStack.addArrangedSubview(tokenToggleButton)
         formStack.addArrangedSubview(tokenContainer)
         formStack.addArrangedSubview(spinner)
         formStack.addArrangedSubview(statusLabel)
 
-        stack.addArrangedSubview(formSheet)
+        stack.addArrangedSubview(formCard)
+
+        // Security footnote
+        let noteRow = UIStackView()
+        noteRow.axis = .horizontal
+        noteRow.alignment = .top
+        noteRow.spacing = 8
+
+        let lockCfg = UIImage.SymbolConfiguration(pointSize: 13, weight: .medium)
+        let lockIcon = UIImageView(image: UIImage(systemName: "lock.shield.fill", withConfiguration: lockCfg))
+        lockIcon.tintColor = Design.muted
+        lockIcon.setContentHuggingPriority(.required, for: .horizontal)
 
         let note = UILabel()
         note.text = "Tokens are stored device-only in iOS Keychain, renewed automatically, and protected by Face ID."
-        note.font = Design.fontLabel
+        note.font = Design.fontCaption
         note.textColor = Design.muted
         note.numberOfLines = 0
-        stack.setCustomSpacing(12, after: formSheet)
-        stack.addArrangedSubview(note)
-    }
 
-    private func makeSheet() -> UIView {
-        let v = UIView()
-        v.translatesAutoresizingMaskIntoConstraints = false
-        v.backgroundColor = Design.panel
-        v.layer.borderWidth = Design.ruleWidth
-        v.layer.borderColor = Design.rule.cgColor
-        return v
-    }
-
-    private func styleField(_ tf: UITextField, placeholder: String) {
-        tf.translatesAutoresizingMaskIntoConstraints = false
-        tf.placeholder = placeholder
-        tf.font = Design.fontMono
-        tf.textColor = Design.ink
-        tf.backgroundColor = Design.ground
-        tf.layer.borderWidth = Design.ruleWidth
-        tf.layer.borderColor = Design.rule.cgColor
-        tf.layer.cornerRadius = 0
-        let pad = UIView(frame: CGRect(x: 0, y: 0, width: 12, height: 44))
-        tf.leftView = pad
-        tf.leftViewMode = .always
-        tf.clearButtonMode = .whileEditing
-        tf.heightAnchor.constraint(greaterThanOrEqualToConstant: Design.minTouch).isActive = true
+        noteRow.addArrangedSubview(lockIcon)
+        noteRow.addArrangedSubview(note)
+        stack.addArrangedSubview(noteRow)
     }
 
     private func setBusy(_ busy: Bool) {

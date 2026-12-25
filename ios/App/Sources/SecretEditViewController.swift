@@ -62,7 +62,7 @@ final class SecretEditViewController: UIViewController {
 
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.axis = .vertical
-        stack.spacing = 12
+        stack.spacing = 14
         scrollView.addSubview(stack)
 
         NSLayoutConstraint.activate([
@@ -71,32 +71,30 @@ final class SecretEditViewController: UIViewController {
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
 
-            stack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: 12),
-            stack.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor, constant: 12),
-            stack.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor, constant: -12),
-            stack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -24),
-            stack.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor, constant: -24)
+            stack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: 16),
+            stack.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor, constant: -16),
+            stack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -28),
+            stack.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor, constant: -32)
         ])
 
-        // Path & description sheet
-        let metaSheet = UIView()
-        metaSheet.backgroundColor = Design.panel
-        metaSheet.layer.borderWidth = Design.ruleWidth
-        metaSheet.layer.borderColor = Design.rule.cgColor
+        stack.addArrangedSubview(Design.makeSectionHeader("Secret Details"))
+
+        let metaCard = Design.makeCard()
         let ms = UIStackView()
         ms.translatesAutoresizingMaskIntoConstraints = false
         ms.axis = .vertical
-        ms.spacing = 8
-        metaSheet.addSubview(ms)
+        ms.spacing = 10
+        metaCard.addSubview(ms)
         NSLayoutConstraint.activate([
-            ms.topAnchor.constraint(equalTo: metaSheet.topAnchor, constant: 12),
-            ms.leadingAnchor.constraint(equalTo: metaSheet.leadingAnchor, constant: 12),
-            ms.trailingAnchor.constraint(equalTo: metaSheet.trailingAnchor, constant: -12),
-            ms.bottomAnchor.constraint(equalTo: metaSheet.bottomAnchor, constant: -12)
+            ms.topAnchor.constraint(equalTo: metaCard.topAnchor, constant: 16),
+            ms.leadingAnchor.constraint(equalTo: metaCard.leadingAnchor, constant: 16),
+            ms.trailingAnchor.constraint(equalTo: metaCard.trailingAnchor, constant: -16),
+            ms.bottomAnchor.constraint(equalTo: metaCard.bottomAnchor, constant: -16)
         ])
 
         ms.addArrangedSubview(makeLabel("Path under \(mount)/"))
-        styleInput(pathField, placeholder: "open/my-service")
+        Design.styleTextField(pathField, placeholder: "open/my-service", mono: true)
         pathField.text = pathValue
         pathField.isEnabled = isCreating
         pathField.autocapitalizationType = .none
@@ -105,18 +103,19 @@ final class SecretEditViewController: UIViewController {
         ms.addArrangedSubview(pathField)
 
         ms.addArrangedSubview(makeLabel("Description (_description custom metadata)"))
-        styleInput(descField, placeholder: "What this service / secret is used for")
+        Design.styleTextField(descField, placeholder: "What this service / secret is used for")
         descField.text = entryDescription
         descField.accessibilityIdentifier = "secret-editor-description"
         ms.addArrangedSubview(descField)
 
-        stack.addArrangedSubview(metaSheet)
+        stack.addArrangedSubview(metaCard)
+        stack.addArrangedSubview(Design.makeSectionHeader("Fields"))
 
         fieldsStack.axis = .vertical
-        fieldsStack.spacing = 10
+        fieldsStack.spacing = 12
         stack.addArrangedSubview(fieldsStack)
 
-        let addFieldBtn = SwissButton(title: "+ Add Field", style: .secondary)
+        let addFieldBtn = Design.makeButton(title: "Add Field", systemImage: "plus.circle.fill", style: .tinted)
         addFieldBtn.accessibilityIdentifier = "secret-editor-add-field"
         addFieldBtn.addTarget(self, action: #selector(handleAddField), for: .touchUpInside)
         stack.addArrangedSubview(addFieldBtn)
@@ -134,30 +133,28 @@ final class SecretEditViewController: UIViewController {
             v.removeFromSuperview()
         }
         for idx in rows.indices {
-            let box = UIView()
-            box.backgroundColor = Design.panel
-            box.layer.borderWidth = Design.ruleWidth
-            box.layer.borderColor = Design.rule.cgColor
+            let card = Design.makeCard()
 
             let s = UIStackView()
             s.translatesAutoresizingMaskIntoConstraints = false
             s.axis = .vertical
-            s.spacing = 8
-            box.addSubview(s)
+            s.spacing = 10
+            card.addSubview(s)
             NSLayoutConstraint.activate([
-                s.topAnchor.constraint(equalTo: box.topAnchor, constant: 12),
-                s.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 12),
-                s.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -12),
-                s.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -12)
+                s.topAnchor.constraint(equalTo: card.topAnchor, constant: 16),
+                s.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 16),
+                s.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -16),
+                s.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -16)
             ])
 
             let hdrRow = UIStackView()
             hdrRow.axis = .horizontal
+            hdrRow.alignment = .center
             let lbl = makeLabel("Field #\(idx + 1)")
             let removeBtn = UIButton(type: .system)
             removeBtn.setTitle("Remove", for: .normal)
             removeBtn.setTitleColor(Design.statusBad, for: .normal)
-            removeBtn.titleLabel?.font = Design.fontLabel
+            removeBtn.titleLabel?.font = Design.fontLabelBold
             removeBtn.isHidden = rows.count <= 1
             removeBtn.addAction(UIAction { [weak self] _ in
                 guard let self = self, idx < self.rows.count else { return }
@@ -170,7 +167,7 @@ final class SecretEditViewController: UIViewController {
             s.addArrangedSubview(hdrRow)
 
             let kField = UITextField()
-            styleInput(kField, placeholder: "KEY_NAME")
+            Design.styleTextField(kField, placeholder: "KEY_NAME", mono: true)
             kField.text = rows[idx].key
             kField.autocapitalizationType = .none
             kField.autocorrectionType = .no
@@ -182,7 +179,7 @@ final class SecretEditViewController: UIViewController {
             s.addArrangedSubview(kField)
 
             let vField = UITextField()
-            styleInput(vField, placeholder: "Value")
+            Design.styleTextField(vField, placeholder: "Value", mono: true)
             vField.text = rows[idx].value
             vField.autocapitalizationType = .none
             vField.autocorrectionType = .no
@@ -194,7 +191,7 @@ final class SecretEditViewController: UIViewController {
             s.addArrangedSubview(vField)
 
             let dField = UITextField()
-            styleInput(dField, placeholder: "Field description (custom_metadata, optional)")
+            Design.styleTextField(dField, placeholder: "Field description (custom_metadata, optional)")
             dField.text = rows[idx].desc
             dField.addAction(UIAction { [weak self, weak dField] _ in
                 guard let self = self, idx < self.rows.count else { return }
@@ -202,29 +199,16 @@ final class SecretEditViewController: UIViewController {
             }, for: .editingChanged)
             s.addArrangedSubview(dField)
 
-            fieldsStack.addArrangedSubview(box)
+            fieldsStack.addArrangedSubview(card)
         }
     }
 
     private func makeLabel(_ text: String) -> UILabel {
         let l = UILabel()
         l.text = text
-        l.font = Design.fontLabel
+        l.font = Design.fontLabelBold
         l.textColor = Design.muted
         return l
-    }
-
-    private func styleInput(_ tf: UITextField, placeholder: String) {
-        tf.translatesAutoresizingMaskIntoConstraints = false
-        tf.placeholder = placeholder
-        tf.font = Design.fontMono
-        tf.textColor = Design.ink
-        tf.backgroundColor = Design.ground
-        tf.layer.borderWidth = Design.ruleWidth
-        tf.layer.borderColor = Design.rule.cgColor
-        tf.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 10, height: 44))
-        tf.leftViewMode = .always
-        tf.heightAnchor.constraint(greaterThanOrEqualToConstant: Design.minTouch).isActive = true
     }
 
     @objc private func handleAddField() {

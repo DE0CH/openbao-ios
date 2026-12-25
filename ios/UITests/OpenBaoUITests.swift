@@ -69,7 +69,9 @@ final class OpenBaoUITests: XCTestCase {
         sleep(1)
 
         // Switch to All Active tab
-        app.buttons["approvals-filter-all"].tap()
+        let filterSeg = app.segmentedControls["approvals-filter-control"]
+        XCTAssertTrue(filterSeg.waitForExistence(timeout: 5))
+        filterSeg.buttons.element(boundBy: 1).tap()
         sleep(1)
         snap("04-approvals-all-active")
 
@@ -125,6 +127,12 @@ final class OpenBaoUITests: XCTestCase {
 
         // Sign out returns cleanly to Sign-In screen
         let signOutBtn = app.buttons["settings-signout-button"]
+        if !signOutBtn.isHittable {
+            app.swipeUp()
+        }
+        if !signOutBtn.isHittable {
+            app.swipeUp()
+        }
         signOutBtn.tap()
         XCTAssertTrue(app.buttons["signin-oidc-button"].waitForExistence(timeout: 8))
     }

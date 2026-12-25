@@ -2,8 +2,8 @@ import UIKit
 
 final class LockViewController: UIViewController {
     private let onUnlock: () -> Void
-    private let unlockButton = SwissButton(title: "Unlock with Face ID", style: .primary)
-    private let signOutButton = SwissButton(title: "Sign Out", style: .secondary)
+    private let unlockButton = Design.makeButton(title: "Unlock with Face ID", systemImage: "faceid", style: .primary)
+    private let signOutButton = Design.makeButton(title: "Sign Out", style: .secondary)
     private let statusLabel = UILabel()
     private var isPrompting = false
 
@@ -19,32 +19,36 @@ final class LockViewController: UIViewController {
         view.backgroundColor = Design.ground
         view.accessibilityIdentifier = "lock-screen"
 
-        let sheet = UIView()
-        sheet.translatesAutoresizingMaskIntoConstraints = false
-        sheet.backgroundColor = Design.panel
-        sheet.layer.borderWidth = Design.ruleWidth
-        sheet.layer.borderColor = Design.rule.cgColor
-        view.addSubview(sheet)
+        let card = Design.makeCard()
+        view.addSubview(card)
 
         let stack = UIStackView()
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.axis = .vertical
-        stack.spacing = 14
-        sheet.addSubview(stack)
+        stack.alignment = .fill
+        stack.spacing = 12
+        card.addSubview(stack)
+
+        let iconWrap = UIStackView(arrangedSubviews: [Design.makeAppIconView(size: 72)])
+        iconWrap.axis = .vertical
+        iconWrap.alignment = .center
 
         let title = UILabel()
         title.text = "OpenBao Locked"
         title.font = Design.fontHeadline
         title.textColor = Design.ink
+        title.textAlignment = .center
 
         let sub = UILabel()
         sub.text = SessionManager.shared.session?.displayName ?? "Authenticate to access secrets and approvals."
         sub.font = Design.fontBody
         sub.textColor = Design.muted
+        sub.textAlignment = .center
         sub.numberOfLines = 0
 
         statusLabel.font = Design.fontLabel
         statusLabel.textColor = Design.statusBad
+        statusLabel.textAlignment = .center
         statusLabel.numberOfLines = 0
         statusLabel.isHidden = true
 
@@ -54,20 +58,24 @@ final class LockViewController: UIViewController {
         signOutButton.accessibilityIdentifier = "lock-signout-button"
         signOutButton.addTarget(self, action: #selector(handleSignOutTap), for: .touchUpInside)
 
+        stack.addArrangedSubview(iconWrap)
+        stack.setCustomSpacing(16, after: iconWrap)
         stack.addArrangedSubview(title)
+        stack.setCustomSpacing(4, after: title)
         stack.addArrangedSubview(sub)
+        stack.setCustomSpacing(18, after: sub)
         stack.addArrangedSubview(statusLabel)
         stack.addArrangedSubview(unlockButton)
         stack.addArrangedSubview(signOutButton)
 
         NSLayoutConstraint.activate([
-            sheet.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-            sheet.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 20),
-            sheet.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20),
-            stack.topAnchor.constraint(equalTo: sheet.topAnchor, constant: 20),
-            stack.leadingAnchor.constraint(equalTo: sheet.leadingAnchor, constant: 16),
-            stack.trailingAnchor.constraint(equalTo: sheet.trailingAnchor, constant: -16),
-            stack.bottomAnchor.constraint(equalTo: sheet.bottomAnchor, constant: -20)
+            card.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            card.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 20),
+            card.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20),
+            stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 28),
+            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 20),
+            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -20),
+            stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -24)
         ])
     }
 

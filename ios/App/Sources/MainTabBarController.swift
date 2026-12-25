@@ -15,10 +15,42 @@ final class MainTabBarController: UITabBarController {
         super.viewDidLoad()
         Design.styleTabBar(tabBar)
 
-        approvalsNav = wrap(approvalsVC, title: "Approvals", systemImage: "checkmark.shield", tag: 0, id: "tab-approvals")
-        secretsNav = wrap(secretsVC, title: "Secrets", systemImage: "key", tag: 1, id: "tab-secrets")
-        webNav = wrap(webVC, title: "Web UI", systemImage: "globe", tag: 2, id: "tab-web")
-        settingsNav = wrap(settingsVC, title: "Settings", systemImage: "slider.horizontal.3", tag: 3, id: "tab-settings")
+        approvalsNav = wrap(
+            approvalsVC,
+            title: "Approvals",
+            image: "checkmark.shield",
+            selectedImage: "checkmark.shield.fill",
+            tag: 0,
+            id: "tab-approvals",
+            largeTitles: true
+        )
+        secretsNav = wrap(
+            secretsVC,
+            title: "Secrets",
+            image: "key",
+            selectedImage: "key.fill",
+            tag: 1,
+            id: "tab-secrets",
+            largeTitles: true
+        )
+        webNav = wrap(
+            webVC,
+            title: "Web UI",
+            image: "globe",
+            selectedImage: "globe",
+            tag: 2,
+            id: "tab-web",
+            largeTitles: false
+        )
+        settingsNav = wrap(
+            settingsVC,
+            title: "Settings",
+            image: "gearshape",
+            selectedImage: "gearshape.fill",
+            tag: 3,
+            id: "tab-settings",
+            largeTitles: true
+        )
 
         viewControllers = [approvalsNav, secretsNav, webNav, settingsNav]
         selectedIndex = 0
@@ -45,11 +77,23 @@ final class MainTabBarController: UITabBarController {
         handlePendingCountChanged()
     }
 
-    private func wrap(_ vc: UIViewController, title: String, systemImage: String, tag: Int, id: String) -> UINavigationController {
+    private func wrap(
+        _ vc: UIViewController,
+        title: String,
+        image: String,
+        selectedImage: String,
+        tag: Int,
+        id: String,
+        largeTitles: Bool
+    ) -> UINavigationController {
         let nav = UINavigationController(rootViewController: vc)
-        Design.styleNavBar(nav.navigationBar)
-        let img = UIImage(systemName: systemImage)
-        let item = UITabBarItem(title: title, image: img, tag: tag)
+        Design.styleNavBar(nav.navigationBar, prefersLargeTitles: largeTitles)
+        let item = UITabBarItem(
+            title: title,
+            image: UIImage(systemName: image),
+            selectedImage: UIImage(systemName: selectedImage)
+        )
+        item.tag = tag
         item.accessibilityIdentifier = id
         nav.tabBarItem = item
         return nav

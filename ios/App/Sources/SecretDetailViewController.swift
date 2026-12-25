@@ -4,7 +4,7 @@ import UIKit
 /// - Shows _description & version switcher
 /// - Masks values by default with per-key & global reveal toggle
 /// - One-tap local-only auto-expiring clipboard copy with haptic feedback
-/// - Live CryptoKit RFC 6238 TOTP code & 30s countdown bar for otpauth:// or TOTP secrets
+/// - Live CryptoKit RFC 6238 TOTP code & smooth 30s progress bar
 /// - Native Edit Secret & Open in Web UI buttons
 final class SecretDetailViewController: UIViewController {
     private let mount: String
@@ -31,11 +31,13 @@ final class SecretDetailViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = secretPath.split(separator: "/").last.map(String.init) ?? secretPath
+        navigationItem.largeTitleDisplayMode = .never
         view.backgroundColor = Design.ground
 
         let editBtn = UIBarButtonItem(title: "Edit", style: .plain, target: self, action: #selector(openEdit))
         editBtn.accessibilityIdentifier = "secret-edit-button"
-        let webBtn = UIBarButtonItem(title: "Web", style: .plain, target: self, action: #selector(openInWeb))
+        let webBtn = UIBarButtonItem(image: UIImage(systemName: "safari"), style: .plain, target: self, action: #selector(openInWeb))
+        webBtn.accessibilityLabel = "Open in Web UI"
         webBtn.accessibilityIdentifier = "secret-open-web-button"
         navigationItem.rightBarButtonItems = [editBtn, webBtn]
 
@@ -57,27 +59,27 @@ final class SecretDetailViewController: UIViewController {
     private func setupLayout() {
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         scrollView.alwaysBounceVertical = true
-        refreshControl.tintColor = Design.ink
+        refreshControl.tintColor = Design.accent
         refreshControl.addTarget(self, action: #selector(handleRefresh), for: .valueChanged)
         scrollView.refreshControl = refreshControl
         view.addSubview(scrollView)
 
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.axis = .vertical
-        stack.spacing = 10
+        stack.spacing = 14
         scrollView.addSubview(stack)
 
         NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scrollView.topAnchor.constraint(equalTo: view.topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
             stack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: 12),
-            stack.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor, constant: 12),
-            stack.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor, constant: -12),
-            stack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -24),
-            stack.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor, constant: -24)
+            stack.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor, constant: -16),
+            stack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -28),
+            stack.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor, constant: -32)
         ])
     }
 
@@ -125,8 +127,8 @@ final class SecretDetailViewController: UIViewController {
         clearStack()
         let box = UIView()
         box.backgroundColor = Design.statusBadBg
-        box.layer.borderWidth = Design.ruleWidth
-        box.layer.borderColor = Design.statusBad.cgColor
+        box.layer.cornerRadius = Design.cardRadius
+        box.layer.cornerCurve = .continuous
         let l = UILabel()
         l.translatesAutoresizingMaskIntoConstraints = false
         l.text = message
@@ -135,10 +137,10 @@ final class SecretDetailViewController: UIViewController {
         l.numberOfLines = 0
         box.addSubview(l)
         NSLayoutConstraint.activate([
-            l.topAnchor.constraint(equalTo: box.topAnchor, constant: 14),
-            l.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -14),
-            l.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 14),
-            l.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -14)
+            l.topAnchor.constraint(equalTo: box.topAnchor, constant: 16),
+            l.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -16),
+            l.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 16),
+            l.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -16)
         ])
         stack.addArrangedSubview(box)
     }
@@ -147,29 +149,38 @@ final class SecretDetailViewController: UIViewController {
         clearStack()
         guard let d = detail else { return }
 
-        // Header plate: path, description, version + Reveal All toggle
-        let header = UIView()
-        header.backgroundColor = Design.panel
-        header.layer.borderWidth = Design.ruleWidth
-        header.layer.borderColor = Design.rule.cgColor
+        // Header card: path, description, version + Reveal All toggle
+        let header = Design.makeCard()
         let hStack = UIStackView()
         hStack.translatesAutoresizingMaskIntoConstraints = false
         hStack.axis = .vertical
-        hStack.spacing = 8
+        hStack.spacing = 10
         header.addSubview(hStack)
         NSLayoutConstraint.activate([
-            hStack.topAnchor.constraint(equalTo: header.topAnchor, constant: 14),
-            hStack.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 14),
-            hStack.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -14),
-            hStack.bottomAnchor.constraint(equalTo: header.bottomAnchor, constant: -14)
+            hStack.topAnchor.constraint(equalTo: header.topAnchor, constant: 16),
+            hStack.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 16),
+            hStack.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -16),
+            hStack.bottomAnchor.constraint(equalTo: header.bottomAnchor, constant: -16)
         ])
 
+        let isSensitive = d.path.hasPrefix("sensitive/")
+        let topRow = UIStackView()
+        topRow.axis = .horizontal
+        topRow.alignment = .center
+        topRow.spacing = 10
+        let iconWell = Design.makeIconWell(
+            systemName: isSensitive ? "lock.fill" : "key.fill",
+            color: isSensitive ? Design.statusWarn : Design.accent,
+            size: 36
+        )
         let pathLbl = UILabel()
         pathLbl.text = "\(d.mount)/\(d.path)"
         pathLbl.font = Design.fontMonoBold
         pathLbl.textColor = Design.ink
         pathLbl.numberOfLines = 0
-        hStack.addArrangedSubview(pathLbl)
+        topRow.addArrangedSubview(iconWell)
+        topRow.addArrangedSubview(pathLbl)
+        hStack.addArrangedSubview(topRow)
 
         if let desc = d.metadata.entryDescription {
             let descLbl = UILabel()
@@ -183,19 +194,29 @@ final class SecretDetailViewController: UIViewController {
 
         let controlsRow = UIStackView()
         controlsRow.axis = .horizontal
-        controlsRow.spacing = 8
+        controlsRow.distribution = .fillEqually
+        controlsRow.spacing = 10
 
-        let verBtn = SwissButton(title: "v\(d.version) of \(max(d.metadata.currentVersion, d.version))", style: .secondary)
+        let verBtn = Design.makeButton(
+            title: "v\(d.version) of \(max(d.metadata.currentVersion, d.version))",
+            systemImage: "clock.arrow.circlepath",
+            style: .secondary,
+            compact: true
+        )
         verBtn.accessibilityIdentifier = "secret-version-button"
         verBtn.addTarget(self, action: #selector(pickVersion), for: .touchUpInside)
 
-        let revealBtn = SwissButton(title: revealAll ? "Mask All" : "Reveal All", style: revealAll ? .primary : .secondary)
+        let revealBtn = Design.makeButton(
+            title: revealAll ? "Mask All" : "Reveal All",
+            systemImage: revealAll ? "eye.slash" : "eye",
+            style: revealAll ? .primary : .tinted,
+            compact: true
+        )
         revealBtn.accessibilityIdentifier = "secret-reveal-all-button"
         revealBtn.addTarget(self, action: #selector(toggleRevealAll), for: .touchUpInside)
 
         controlsRow.addArrangedSubview(verBtn)
         controlsRow.addArrangedSubview(revealBtn)
-        controlsRow.distribution = .fillEqually
         hStack.addArrangedSubview(controlsRow)
 
         stack.addArrangedSubview(header)
@@ -209,22 +230,19 @@ final class SecretDetailViewController: UIViewController {
     }
 
     private func makeFieldCard(key: String, value: String, description: String?) -> UIView {
-        let card = UIView()
-        card.backgroundColor = Design.panel
-        card.layer.borderWidth = Design.ruleWidth
-        card.layer.borderColor = Design.rule.cgColor
+        let card = Design.makeCard()
         card.accessibilityIdentifier = "secret-field-\(key)"
 
         let s = UIStackView()
         s.translatesAutoresizingMaskIntoConstraints = false
         s.axis = .vertical
-        s.spacing = 8
+        s.spacing = 10
         card.addSubview(s)
         NSLayoutConstraint.activate([
-            s.topAnchor.constraint(equalTo: card.topAnchor, constant: 12),
-            s.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 14),
-            s.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -14),
-            s.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -12)
+            s.topAnchor.constraint(equalTo: card.topAnchor, constant: 16),
+            s.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 16),
+            s.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -16),
+            s.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -16)
         ])
 
         let keyLabel = UILabel()
@@ -246,78 +264,81 @@ final class SecretDetailViewController: UIViewController {
         // Live TOTP code block if applicable
         if let totp = TOTPConfig.parse(keyName: key, value: value) {
             let totpBox = UIView()
-            totpBox.backgroundColor = Design.statusOkBg
-            totpBox.layer.borderWidth = Design.ruleWidth
-            totpBox.layer.borderColor = Design.statusOk.cgColor
+            totpBox.backgroundColor = Design.accentSoft
+            totpBox.layer.cornerRadius = Design.innerRadius
+            totpBox.layer.cornerCurve = .continuous
 
             let codeLabel = UILabel()
             codeLabel.font = Design.fontBig
             codeLabel.textColor = Design.ink
             codeLabel.accessibilityIdentifier = "totp-code-\(key)"
 
-            let remLabel = UILabel()
-            remLabel.font = Design.fontMonoSmall
-            remLabel.textColor = Design.statusOk
-            remLabel.textAlignment = .right
+            let remLabel = PillBadge(text: "30s", bg: Design.panel, fg: Design.accent)
 
-            let copyOTPBtn = SwissButton(title: "Copy Code", style: .primary)
+            let progressBar = UIProgressView(progressViewStyle: .default)
+            progressBar.translatesAutoresizingMaskIntoConstraints = false
+            progressBar.trackTintColor = Design.accent.withAlphaComponent(0.2)
+            progressBar.progressTintColor = Design.accent
+            progressBar.layer.cornerRadius = 2
+            progressBar.clipsToBounds = true
+
+            let copyOTPBtn = Design.makeButton(title: "Copy Code", systemImage: "doc.on.doc", style: .primary, compact: true)
             copyOTPBtn.accessibilityIdentifier = "totp-copy-\(key)"
             copyOTPBtn.addAction(UIAction { _ in
                 let code = totp.generateCode().code
                 SessionManager.shared.copySecret(code, label: "TOTP")
             }, for: .touchUpInside)
 
-            let progressBg = UIView()
-            progressBg.backgroundColor = Design.rule
-            progressBg.translatesAutoresizingMaskIntoConstraints = false
-            let progressFill = UIView()
-            progressFill.backgroundColor = Design.statusOk
-            progressFill.translatesAutoresizingMaskIntoConstraints = false
-            progressBg.addSubview(progressFill)
-            let fillWidth = progressFill.widthAnchor.constraint(equalTo: progressBg.widthAnchor, multiplier: 1.0)
-            NSLayoutConstraint.activate([
-                progressBg.heightAnchor.constraint(equalToConstant: 4),
-                progressFill.topAnchor.constraint(equalTo: progressBg.topAnchor),
-                progressFill.bottomAnchor.constraint(equalTo: progressBg.bottomAnchor),
-                progressFill.leadingAnchor.constraint(equalTo: progressBg.leadingAnchor),
-                fillWidth
-            ])
-
             let updateTOTP = {
                 let res = totp.generateCode()
                 let formatted = res.code.count == 6
                     ? "\(res.code.prefix(3)) \(res.code.suffix(3))"
                     : res.code
-                codeLabel.text = formatted
-                remLabel.text = "\(res.secondsRemaining)s"
-                progressFill.backgroundColor = res.secondsRemaining <= 5 ? Design.statusBad : Design.statusOk
+                if codeLabel.text != formatted {
+                    codeLabel.text = formatted
+                }
+                let remText = "\(res.secondsRemaining)s"
+                if remLabel.text != remText {
+                    remLabel.text = remText
+                }
+                let urgent = res.secondsRemaining <= 5
+                let tint = urgent ? Design.statusBad : Design.accent
+                if remLabel.textColor != tint {
+                    remLabel.textColor = tint
+                }
+                if progressBar.progressTintColor != tint {
+                    progressBar.progressTintColor = tint
+                }
+                if abs(progressBar.progress - res.progress) > 0.005 {
+                    progressBar.setProgress(res.progress, animated: false)
+                }
             }
             updateTOTP()
             totpUpdaters.append(updateTOTP)
 
-            let top = UIStackView(arrangedSubviews: [codeLabel, remLabel])
+            let top = UIStackView(arrangedSubviews: [codeLabel, UIView(), remLabel])
             top.axis = .horizontal
             top.alignment = .center
 
-            let inner = UIStackView(arrangedSubviews: [top, progressBg, copyOTPBtn])
+            let inner = UIStackView(arrangedSubviews: [top, progressBar, copyOTPBtn])
             inner.translatesAutoresizingMaskIntoConstraints = false
             inner.axis = .vertical
-            inner.spacing = 8
+            inner.spacing = 10
             totpBox.addSubview(inner)
             NSLayoutConstraint.activate([
-                inner.topAnchor.constraint(equalTo: totpBox.topAnchor, constant: 10),
-                inner.leadingAnchor.constraint(equalTo: totpBox.leadingAnchor, constant: 12),
-                inner.trailingAnchor.constraint(equalTo: totpBox.trailingAnchor, constant: -12),
-                inner.bottomAnchor.constraint(equalTo: totpBox.bottomAnchor, constant: -10)
+                inner.topAnchor.constraint(equalTo: totpBox.topAnchor, constant: 12),
+                inner.leadingAnchor.constraint(equalTo: totpBox.leadingAnchor, constant: 14),
+                inner.trailingAnchor.constraint(equalTo: totpBox.trailingAnchor, constant: -14),
+                inner.bottomAnchor.constraint(equalTo: totpBox.bottomAnchor, constant: -12)
             ])
             s.addArrangedSubview(totpBox)
         }
 
         let isShown = revealAll || revealedKeys.contains(key)
         let valBox = UIView()
-        valBox.backgroundColor = Design.ground
-        valBox.layer.borderWidth = Design.ruleWidth
-        valBox.layer.borderColor = Design.rule.cgColor
+        valBox.backgroundColor = Design.fieldBg
+        valBox.layer.cornerRadius = Design.innerRadius
+        valBox.layer.cornerCurve = .continuous
 
         let valLabel = UILabel()
         valLabel.translatesAutoresizingMaskIntoConstraints = false
@@ -328,25 +349,30 @@ final class SecretDetailViewController: UIViewController {
         valLabel.accessibilityIdentifier = "secret-value-\(key)"
         valBox.addSubview(valLabel)
         NSLayoutConstraint.activate([
-            valLabel.topAnchor.constraint(equalTo: valBox.topAnchor, constant: 10),
-            valLabel.bottomAnchor.constraint(equalTo: valBox.bottomAnchor, constant: -10),
-            valLabel.leadingAnchor.constraint(equalTo: valBox.leadingAnchor, constant: 10),
-            valLabel.trailingAnchor.constraint(equalTo: valBox.trailingAnchor, constant: -10)
+            valLabel.topAnchor.constraint(equalTo: valBox.topAnchor, constant: 12),
+            valLabel.bottomAnchor.constraint(equalTo: valBox.bottomAnchor, constant: -12),
+            valLabel.leadingAnchor.constraint(equalTo: valBox.leadingAnchor, constant: 12),
+            valLabel.trailingAnchor.constraint(equalTo: valBox.trailingAnchor, constant: -12)
         ])
         s.addArrangedSubview(valBox)
 
         let btnRow = UIStackView()
         btnRow.axis = .horizontal
         btnRow.distribution = .fillEqually
-        btnRow.spacing = 8
+        btnRow.spacing = 10
 
-        let copyBtn = SwissButton(title: "Copy", style: .primary)
+        let copyBtn = Design.makeButton(title: "Copy", systemImage: "doc.on.doc", style: .primary, compact: true)
         copyBtn.accessibilityIdentifier = "secret-copy-\(key)"
         copyBtn.addAction(UIAction { _ in
             SessionManager.shared.copySecret(value, label: key)
         }, for: .touchUpInside)
 
-        let toggleBtn = SwissButton(title: isShown ? "Hide" : "Reveal", style: .secondary)
+        let toggleBtn = Design.makeButton(
+            title: isShown ? "Hide" : "Reveal",
+            systemImage: isShown ? "eye.slash" : "eye",
+            style: .secondary,
+            compact: true
+        )
         toggleBtn.accessibilityIdentifier = "secret-reveal-\(key)"
         toggleBtn.addAction(UIAction { [weak self] _ in
             guard let self = self else { return }
@@ -396,7 +422,7 @@ final class SecretDetailViewController: UIViewController {
             self?.loadSecret()
         }
         let nav = UINavigationController(rootViewController: editVC)
-        Design.styleNavBar(nav.navigationBar)
+        Design.styleNavBar(nav.navigationBar, prefersLargeTitles: false)
         present(nav, animated: true)
     }
 

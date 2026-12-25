@@ -77,15 +77,24 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         shield.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         shield.backgroundColor = Design.ground
 
-        let badge = UILabel()
-        badge.translatesAutoresizingMaskIntoConstraints = false
-        badge.text = "OPENBAO"
-        badge.font = UIFont.monospacedSystemFont(ofSize: 16, weight: .bold)
-        badge.textColor = Design.muted
-        shield.addSubview(badge)
+        let stack = UIStackView()
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        stack.axis = .vertical
+        stack.alignment = .center
+        stack.spacing = 14
+
+        let icon = Design.makeAppIconView(size: 72)
+        let title = UILabel()
+        title.text = "OpenBao"
+        title.font = Design.fontHeadline
+        title.textColor = Design.ink
+
+        stack.addArrangedSubview(icon)
+        stack.addArrangedSubview(title)
+        shield.addSubview(stack)
         NSLayoutConstraint.activate([
-            badge.centerXAnchor.constraint(equalTo: shield.centerXAnchor),
-            badge.centerYAnchor.constraint(equalTo: shield.centerYAnchor)
+            stack.centerXAnchor.constraint(equalTo: shield.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: shield.centerYAnchor)
         ])
 
         win.addSubview(shield)

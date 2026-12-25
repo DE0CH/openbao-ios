@@ -1,11 +1,11 @@
 import UIKit
 
-/// Native UIKit Control Group Approvals Inbox matching (and improving on) OpenBao's web Approvals UI:
-/// Pending | All Active filter, ticking TTL countdown, Emergency bypass warning, GitHub & Cloudflare
-/// verified scope plates, visually separated untrusted requester note, one-tap Approve (Face ID on emergency)
-/// and inline Deny with optional reason.
+/// Native UIKit Control Group Approvals Inbox:
+/// Pending | All Active segmented filter, ticking TTL countdown, Emergency bypass warning,
+/// GitHub & Cloudflare verified scope cards, visually separated untrusted requester note,
+/// one-tap Approve (Face ID on emergency) and inline Deny with optional reason.
 final class ApprovalsViewController: UIViewController {
-    private enum FilterMode { case pending, all }
+    private enum FilterMode: Int { case pending = 0, all = 1 }
 
     private var filterMode: FilterMode = .pending
     private var allRequests: [ApprovalRequest] = []
@@ -15,27 +15,28 @@ final class ApprovalsViewController: UIViewController {
     private var busyAccessor: String?
     private var errorText: String?
 
-    private let filterBar = UIView()
-    private let pendingTabBtn = UIButton(type: .system)
-    private let allTabBtn = UIButton(type: .system)
+    private let filterControl = UISegmentedControl(items: ["Pending (0)", "All Active (0)"])
     private let scrollView = UIScrollView()
     private let refreshControl = UIRefreshControl()
     private let listStack = UIStackView()
-    private let statusHeader = UILabel()
     private var countdownTimer: Timer?
     private var ttlLabels: [String: UILabel] = [:]
 
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "Approvals"
+        navigationItem.largeTitleDisplayMode = .always
         view.backgroundColor = Design.ground
-        navigationItem.rightBarButtonItem = UIBarButtonItem(
-            title: "Refresh",
+
+        let refreshBtn = UIBarButtonItem(
+            image: UIImage(systemName: "arrow.clockwise"),
             style: .plain,
             target: self,
             action: #selector(handleManualRefresh)
         )
-        navigationItem.rightBarButtonItem?.accessibilityIdentifier = "approvals-refresh-button"
+        refreshBtn.accessibilityLabel = "Refresh"
+        refreshBtn.accessibilityIdentifier = "approvals-refresh-button"
+        navigationItem.rightBarButtonItem = refreshBtn
 
         setupLayout()
         NotificationCenter.default.addObserver(self, selector: #selector(handleKeyboardWillShow(_:)), name: UIResponder.keyboardWillShowNotification, object: nil)
@@ -72,78 +73,46 @@ final class ApprovalsViewController: UIViewController {
     }
 
     private func setupLayout() {
-        // Swiss segmented filter bar (flush left, shared 1px rule)
-        filterBar.translatesAutoresizingMaskIntoConstraints = false
-        filterBar.backgroundColor = Design.panel
-        view.addSubview(filterBar)
-
-        let bottomRule = Design.makeRule()
-        filterBar.addSubview(bottomRule)
-
-        let segStack = UIStackView(arrangedSubviews: [pendingTabBtn, allTabBtn])
-        segStack.translatesAutoresizingMaskIntoConstraints = false
-        segStack.axis = .horizontal
-        segStack.distribution = .fillEqually
-        segStack.spacing = 1
-        segStack.backgroundColor = Design.rule
-        segStack.layer.borderWidth = Design.ruleWidth
-        segStack.layer.borderColor = Design.rule.cgColor
-        filterBar.addSubview(segStack)
-
-        pendingTabBtn.titleLabel?.font = Design.fontControl
-        pendingTabBtn.accessibilityIdentifier = "approvals-filter-pending"
-        pendingTabBtn.addTarget(self, action: #selector(selectPendingFilter), for: .touchUpInside)
-
-        allTabBtn.titleLabel?.font = Design.fontControl
-        allTabBtn.accessibilityIdentifier = "approvals-filter-all"
-        allTabBtn.addTarget(self, action: #selector(selectAllFilter), for: .touchUpInside)
-
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         scrollView.alwaysBounceVertical = true
         scrollView.keyboardDismissMode = .interactive
-        refreshControl.tintColor = Design.ink
+        refreshControl.tintColor = Design.accent
         refreshControl.addTarget(self, action: #selector(handleManualRefresh), for: .valueChanged)
         scrollView.refreshControl = refreshControl
         view.addSubview(scrollView)
 
+        filterControl.translatesAutoresizingMaskIntoConstraints = false
+        filterControl.selectedSegmentIndex = 0
+        filterControl.accessibilityIdentifier = "approvals-filter-control"
+        filterControl.addTarget(self, action: #selector(handleFilterChanged), for: .valueChanged)
+
+        let outerStack = UIStackView()
+        outerStack.translatesAutoresizingMaskIntoConstraints = false
+        outerStack.axis = .vertical
+        outerStack.spacing = 14
+        scrollView.addSubview(outerStack)
+
         listStack.translatesAutoresizingMaskIntoConstraints = false
         listStack.axis = .vertical
-        listStack.spacing = 10
-        scrollView.addSubview(listStack)
+        listStack.spacing = 14
 
-        statusHeader.font = Design.fontLabel
-        statusHeader.textColor = Design.muted
-        statusHeader.numberOfLines = 0
+        outerStack.addArrangedSubview(filterControl)
+        outerStack.addArrangedSubview(listStack)
 
         NSLayoutConstraint.activate([
-            filterBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            filterBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            filterBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-
-            segStack.topAnchor.constraint(equalTo: filterBar.topAnchor, constant: 10),
-            segStack.leadingAnchor.constraint(equalTo: filterBar.safeAreaLayoutGuide.leadingAnchor, constant: 12),
-            segStack.trailingAnchor.constraint(equalTo: filterBar.safeAreaLayoutGuide.trailingAnchor, constant: -12),
-            segStack.bottomAnchor.constraint(equalTo: filterBar.bottomAnchor, constant: -10),
-            segStack.heightAnchor.constraint(equalToConstant: Design.minTouch),
-
-            bottomRule.leadingAnchor.constraint(equalTo: filterBar.leadingAnchor),
-            bottomRule.trailingAnchor.constraint(equalTo: filterBar.trailingAnchor),
-            bottomRule.bottomAnchor.constraint(equalTo: filterBar.bottomAnchor),
-            bottomRule.heightAnchor.constraint(equalToConstant: Design.ruleWidth),
-
-            scrollView.topAnchor.constraint(equalTo: filterBar.bottomAnchor),
+            scrollView.topAnchor.constraint(equalTo: view.topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
-            listStack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: 12),
-            listStack.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor, constant: 12),
-            listStack.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor, constant: -12),
-            listStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -24),
-            listStack.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor, constant: -24)
+            outerStack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: 8),
+            outerStack.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor, constant: 16),
+            outerStack.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor, constant: -16),
+            outerStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -28),
+            outerStack.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor, constant: -32)
         ])
 
-        updateFilterButtons()
+        updateFilterControl()
     }
 
     private func startCountdownTimer() {
@@ -171,15 +140,8 @@ final class ApprovalsViewController: UIViewController {
         }
     }
 
-    @objc private func selectPendingFilter() {
-        filterMode = .pending
-        updateFilterButtons()
-        renderList()
-    }
-
-    @objc private func selectAllFilter() {
-        filterMode = .all
-        updateFilterButtons()
+    @objc private func handleFilterChanged() {
+        filterMode = FilterMode(rawValue: filterControl.selectedSegmentIndex) ?? .pending
         renderList()
     }
 
@@ -187,18 +149,11 @@ final class ApprovalsViewController: UIViewController {
         loadRequests()
     }
 
-    private func updateFilterButtons() {
+    private func updateFilterControl() {
         let pendingCount = allRequests.filter { $0.isPending }.count
         let totalCount = allRequests.count
-
-        pendingTabBtn.setTitle("Pending (\(pendingCount))", for: .normal)
-        allTabBtn.setTitle("All Active (\(totalCount))", for: .normal)
-
-        let pActive = (filterMode == .pending)
-        pendingTabBtn.backgroundColor = pActive ? Design.ink : Design.panel
-        pendingTabBtn.setTitleColor(pActive ? Design.onInk : Design.ink, for: .normal)
-        allTabBtn.backgroundColor = !pActive ? Design.ink : Design.panel
-        allTabBtn.setTitleColor(!pActive ? Design.onInk : Design.ink, for: .normal)
+        filterControl.setTitle("Pending (\(pendingCount))", forSegmentAt: 0)
+        filterControl.setTitle("All Active (\(totalCount))", forSegmentAt: 1)
     }
 
     func loadRequests() {
@@ -212,7 +167,7 @@ final class ApprovalsViewController: UIViewController {
                     self.refreshControl.endRefreshing()
                     let pendingCount = list.filter { $0.isPending }.count
                     SessionManager.shared.updatePendingCount(pendingCount)
-                    self.updateFilterButtons()
+                    self.updateFilterControl()
                     self.renderList()
                 }
             } catch let err as OpenBaoError where err.isAuthFailure {
@@ -235,32 +190,50 @@ final class ApprovalsViewController: UIViewController {
         }
 
         if let err = errorText {
-            listStack.addArrangedSubview(makeBanner(text: err, bg: Design.statusBadBg, border: Design.statusBad, fg: Design.statusBad))
+            listStack.addArrangedSubview(makeAlertBanner(
+                icon: "exclamationmark.triangle.fill",
+                text: err,
+                bg: Design.statusBadBg,
+                fg: Design.statusBad
+            ))
         }
 
         let visible = filterMode == .pending ? allRequests.filter { $0.isPending } : allRequests
         if visible.isEmpty {
-            let empty = UIView()
-            empty.backgroundColor = Design.panel
-            empty.layer.borderWidth = Design.ruleWidth
-            empty.layer.borderColor = Design.rule.cgColor
+            let emptyCard = Design.makeCard()
+            let emptyStack = UIStackView()
+            emptyStack.translatesAutoresizingMaskIntoConstraints = false
+            emptyStack.axis = .vertical
+            emptyStack.alignment = .center
+            emptyStack.spacing = 10
+
+            let iconWell = Design.makeIconWell(systemName: "checkmark.shield.fill", color: Design.accent, size: 48)
+            let headline = UILabel()
+            headline.text = filterMode == .pending ? "All Caught Up" : "No Active Requests"
+            headline.font = Design.fontCardTitle
+            headline.textColor = Design.ink
+
             let lbl = UILabel()
-            lbl.translatesAutoresizingMaskIntoConstraints = false
             lbl.text = filterMode == .pending
-                ? "No pending approval requests."
+                ? "No pending approval requests right now."
                 : "No active control-group requests."
             lbl.font = Design.fontBody
             lbl.textColor = Design.muted
+            lbl.textAlignment = .center
             lbl.numberOfLines = 0
             lbl.accessibilityIdentifier = "approvals-empty-label"
-            empty.addSubview(lbl)
+
+            emptyStack.addArrangedSubview(iconWell)
+            emptyStack.addArrangedSubview(headline)
+            emptyStack.addArrangedSubview(lbl)
+            emptyCard.addSubview(emptyStack)
             NSLayoutConstraint.activate([
-                lbl.topAnchor.constraint(equalTo: empty.topAnchor, constant: 20),
-                lbl.bottomAnchor.constraint(equalTo: empty.bottomAnchor, constant: -20),
-                lbl.leadingAnchor.constraint(equalTo: empty.leadingAnchor, constant: 16),
-                lbl.trailingAnchor.constraint(equalTo: empty.trailingAnchor, constant: -16)
+                emptyStack.topAnchor.constraint(equalTo: emptyCard.topAnchor, constant: 28),
+                emptyStack.bottomAnchor.constraint(equalTo: emptyCard.bottomAnchor, constant: -28),
+                emptyStack.leadingAnchor.constraint(equalTo: emptyCard.leadingAnchor, constant: 20),
+                emptyStack.trailingAnchor.constraint(equalTo: emptyCard.trailingAnchor, constant: -20)
             ])
-            listStack.addArrangedSubview(empty)
+            listStack.addArrangedSubview(emptyCard)
             return
         }
 
@@ -270,58 +243,58 @@ final class ApprovalsViewController: UIViewController {
     }
 
     private func makeApprovalCard(_ req: ApprovalRequest) -> UIView {
-        let card = UIView()
-        card.translatesAutoresizingMaskIntoConstraints = false
-        card.backgroundColor = Design.panel
-        card.layer.borderWidth = (highlightedAccessor == req.accessor || req.isEmergencyGithub) ? 2.0 : Design.ruleWidth
-        card.layer.borderColor = req.isEmergencyGithub
-            ? Design.statusBad.cgColor
-            : (highlightedAccessor == req.accessor ? Design.ink.cgColor : Design.rule.cgColor)
+        let card = Design.makeCard()
+        if req.isEmergencyGithub {
+            card.layer.borderWidth = 1.5
+            card.layer.borderColor = Design.statusBad.withAlphaComponent(0.6).cgColor
+        } else if highlightedAccessor == req.accessor {
+            card.layer.borderWidth = 1.5
+            card.layer.borderColor = Design.accent.cgColor
+        }
         card.accessibilityIdentifier = "approval-card-\(req.accessor)"
 
         let stack = UIStackView()
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.axis = .vertical
-        stack.spacing = 10
+        stack.spacing = 12
         card.addSubview(stack)
 
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 14),
-            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 14),
-            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -14),
-            stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -14)
+            stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 16),
+            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -16),
+            stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -16)
         ])
 
-        // Emergency main bypass red strip
+        // Emergency main bypass alert banner
         if req.isEmergencyGithub {
             stack.addArrangedSubview(
-                makeBanner(
+                makeAlertBanner(
+                    icon: "exclamationmark.triangle.fill",
                     text: "EMERGENCY MAIN BYPASS — Face ID confirmation required to approve.",
                     bg: Design.statusBad,
-                    border: Design.statusBad,
                     fg: .white
                 )
             )
         }
 
-        // Top row: operation badge + status badge
+        // Top row: operation pill + status pill
         let topRow = UIStackView()
         topRow.axis = .horizontal
         topRow.spacing = 8
         topRow.alignment = .center
 
-        let opBadge = SwissBadge(text: req.operationUpper, bg: Design.statusInfoBg, fg: Design.statusInfo, border: Design.statusInfo)
-        let statusBadge: SwissBadge
+        let opBadge = PillBadge(text: req.operationUpper, bg: Design.statusInfoBg, fg: Design.statusInfo)
+        let statusBadge: PillBadge
         if req.isPending {
-            statusBadge = SwissBadge(text: "PENDING", bg: Design.statusWarnBg, fg: Design.statusWarnText, border: Design.statusWarn)
+            statusBadge = PillBadge(text: "Pending", bg: Design.statusWarnBg, fg: Design.statusWarnText)
         } else if req.isApproved {
-            statusBadge = SwissBadge(text: "APPROVED", bg: Design.statusOkBg, fg: Design.statusOk, border: Design.statusOk)
+            statusBadge = PillBadge(text: "Approved", bg: Design.statusOkBg, fg: Design.statusOk)
         } else {
-            statusBadge = SwissBadge(text: "DENIED", bg: Design.statusBadBg, fg: Design.statusBad, border: Design.statusBad)
+            statusBadge = PillBadge(text: "Denied", bg: Design.statusBadBg, fg: Design.statusBad)
         }
-        let spacer = UIView()
         topRow.addArrangedSubview(opBadge)
-        topRow.addArrangedSubview(spacer)
+        topRow.addArrangedSubview(UIView())
         topRow.addArrangedSubview(statusBadge)
         stack.addArrangedSubview(topRow)
 
@@ -333,13 +306,15 @@ final class ApprovalsViewController: UIViewController {
         pathLabel.numberOfLines = 0
         stack.addArrangedSubview(pathLabel)
 
-        // Metadata grid: Requester + TTL + Accessor
+        stack.addArrangedSubview(Design.makeSeparator())
+
+        // Metadata grid: Requester + TTL
         let metaGrid = UIStackView()
         metaGrid.axis = .horizontal
         metaGrid.distribution = .fillEqually
-        metaGrid.spacing = 10
+        metaGrid.spacing = 12
 
-        let reqCol = makeMetaCell(label: "Requester", value: req.requesterLabel, mono: false)
+        let reqCol = makeMetaCell(label: "Requester", value: req.requesterLabel)
         let ttlLabel = UILabel()
         ttlLabel.text = ApprovalRequest.formatTTL(req.currentTTLSeconds())
         ttlLabel.font = Design.fontFigure
@@ -353,13 +328,21 @@ final class ApprovalsViewController: UIViewController {
         metaGrid.addArrangedSubview(ttlCol)
         stack.addArrangedSubview(metaGrid)
 
-        // Accessor (tap to copy)
-        let accRow = UIButton(type: .system)
-        accRow.contentHorizontalAlignment = .left
-        accRow.setTitle("Accessor: \(req.accessor)", for: .normal)
-        accRow.setTitleColor(Design.muted, for: .normal)
-        accRow.titleLabel?.font = Design.fontMonoSmall
-        accRow.titleLabel?.lineBreakMode = .byTruncatingMiddle
+        // Copyable Accessor row
+        var accCfg = UIButton.Configuration.plain()
+        accCfg.contentInsets = NSDirectionalEdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0)
+        accCfg.image = UIImage(systemName: "doc.on.doc", withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .medium))
+        accCfg.imagePadding = 5
+        accCfg.baseForegroundColor = Design.muted
+        accCfg.title = "Accessor: \(req.accessor)"
+        accCfg.titleLineBreakMode = .byTruncatingMiddle
+        accCfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+            var out = incoming
+            out.font = Design.fontMonoSmall
+            return out
+        }
+        let accRow = UIButton(configuration: accCfg)
+        accRow.contentHorizontalAlignment = .leading
         accRow.addAction(UIAction { _ in
             SessionManager.shared.copySecret(req.accessor, label: "Accessor")
         }, for: .touchUpInside)
@@ -375,7 +358,7 @@ final class ApprovalsViewController: UIViewController {
             if gh.allPermsWarning { lines.append("WARNING: All app permissions") }
             if let inst = gh.installation { lines.append("Installation: \(inst)") }
             if lines.isEmpty { lines.append("Preset role scope (\(req.path))") }
-            stack.addArrangedSubview(makeScopePlate(title: "Verified GitHub Token Scope", lines: lines))
+            stack.addArrangedSubview(makeScopeCard(title: "Verified GitHub Token Scope", lines: lines))
         }
 
         // Verified Cloudflare Scope plate
@@ -387,32 +370,39 @@ final class ApprovalsViewController: UIViewController {
             if let buckets = cf.buckets { lines.append("R2 Buckets: \(buckets)") }
             if let ttl = cf.ttl { lines.append("Token TTL: \(ttl)") }
             if lines.isEmpty { lines.append("Preset role scope (\(req.path))") }
-            stack.addArrangedSubview(makeScopePlate(title: "Verified Cloudflare Token Scope", lines: lines))
+            stack.addArrangedSubview(makeScopeCard(title: "Verified Cloudflare Token Scope", lines: lines))
         }
 
         // Visually separated untrusted requester note
         if !req.reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             let noteBox = UIView()
-            noteBox.backgroundColor = Design.ground
-            noteBox.layer.borderWidth = Design.ruleWidth
-            noteBox.layer.borderColor = Design.rule.cgColor
+            noteBox.backgroundColor = Design.fieldBg
+            noteBox.layer.cornerRadius = Design.innerRadius
+            noteBox.layer.cornerCurve = .continuous
+
             let noteStack = UIStackView()
             noteStack.translatesAutoresizingMaskIntoConstraints = false
             noteStack.axis = .vertical
             noteStack.spacing = 4
-            let header = makeMutedLabel("Requester note (untrusted)")
+
+            let header = UILabel()
+            header.text = "Requester note (untrusted)"
+            header.font = Design.fontCaption
+            header.textColor = Design.muted
+
             let body = UILabel()
             body.text = req.reason
             body.font = Design.fontBody
             body.textColor = Design.ink
             body.numberOfLines = 0
+
             noteStack.addArrangedSubview(header)
             noteStack.addArrangedSubview(body)
             noteBox.addSubview(noteStack)
             NSLayoutConstraint.activate([
                 noteStack.topAnchor.constraint(equalTo: noteBox.topAnchor, constant: 10),
-                noteStack.leadingAnchor.constraint(equalTo: noteBox.leadingAnchor, constant: 10),
-                noteStack.trailingAnchor.constraint(equalTo: noteBox.trailingAnchor, constant: -10),
+                noteStack.leadingAnchor.constraint(equalTo: noteBox.leadingAnchor, constant: 12),
+                noteStack.trailingAnchor.constraint(equalTo: noteBox.trailingAnchor, constant: -12),
                 noteStack.bottomAnchor.constraint(equalTo: noteBox.bottomAnchor, constant: -10)
             ])
             stack.addArrangedSubview(noteBox)
@@ -426,7 +416,7 @@ final class ApprovalsViewController: UIViewController {
         if let denial = req.denial {
             let who = denial.entityName.isEmpty ? denial.entityID : denial.entityName
             let msg = denial.reason.isEmpty ? "Denied by \(who)" : "Denied by \(who): \(denial.reason)"
-            stack.addArrangedSubview(makeBanner(text: msg, bg: Design.statusBadBg, border: Design.statusBad, fg: Design.statusBad))
+            stack.addArrangedSubview(makeAlertBanner(icon: "xmark.octagon.fill", text: msg, bg: Design.statusBadBg, fg: Design.statusBad))
         }
 
         // Action row (Approve / Deny)
@@ -436,18 +426,9 @@ final class ApprovalsViewController: UIViewController {
 
             if isDenying {
                 let reasonField = UITextField()
-                reasonField.translatesAutoresizingMaskIntoConstraints = false
-                reasonField.placeholder = "Optional denial reason"
+                Design.styleTextField(reasonField, placeholder: "Optional denial reason")
                 reasonField.text = denyReasonDraft
-                reasonField.font = Design.fontBody
-                reasonField.textColor = Design.ink
-                reasonField.backgroundColor = Design.ground
-                reasonField.layer.borderWidth = Design.ruleWidth
-                reasonField.layer.borderColor = Design.rule.cgColor
-                reasonField.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 10, height: 44))
-                reasonField.leftViewMode = .always
                 reasonField.returnKeyType = .done
-                reasonField.heightAnchor.constraint(equalToConstant: Design.minTouch).isActive = true
                 reasonField.accessibilityIdentifier = "deny-reason-field-\(req.accessor)"
                 reasonField.addAction(UIAction { [weak self, weak reasonField] _ in
                     self?.denyReasonDraft = reasonField?.text ?? ""
@@ -460,16 +441,16 @@ final class ApprovalsViewController: UIViewController {
                 let row = UIStackView()
                 row.axis = .horizontal
                 row.distribution = .fillEqually
-                row.spacing = 8
+                row.spacing = 10
 
-                let confirmBtn = SwissButton(title: "Confirm Deny", style: .danger)
+                let confirmBtn = Design.makeButton(title: "Confirm Deny", systemImage: "xmark.circle.fill", style: .danger)
                 confirmBtn.isEnabled = !isBusy
                 confirmBtn.accessibilityIdentifier = "confirm-deny-\(req.accessor)"
                 confirmBtn.addAction(UIAction { [weak self] _ in
                     self?.confirmDeny(req)
                 }, for: .touchUpInside)
 
-                let cancelBtn = SwissButton(title: "Cancel", style: .secondary)
+                let cancelBtn = Design.makeButton(title: "Cancel", style: .secondary)
                 cancelBtn.isEnabled = !isBusy
                 cancelBtn.addAction(UIAction { [weak self] _ in
                     self?.denyingAccessor = nil
@@ -484,10 +465,14 @@ final class ApprovalsViewController: UIViewController {
                 let row = UIStackView()
                 row.axis = .horizontal
                 row.distribution = .fillEqually
-                row.spacing = 8
+                row.spacing = 10
 
                 if req.isPending {
-                    let approveBtn = SwissButton(title: isBusy ? "Working…" : "Approve", style: .approve)
+                    let approveBtn = Design.makeButton(
+                        title: isBusy ? "Working…" : "Approve",
+                        systemImage: isBusy ? nil : "checkmark",
+                        style: .approve
+                    )
                     approveBtn.isEnabled = !isBusy
                     approveBtn.accessibilityIdentifier = "approve-button-\(req.accessor)"
                     approveBtn.addAction(UIAction { [weak self] _ in
@@ -496,7 +481,7 @@ final class ApprovalsViewController: UIViewController {
                     row.addArrangedSubview(approveBtn)
                 }
 
-                let denyBtn = SwissButton(title: "Deny", style: .dangerOutline)
+                let denyBtn = Design.makeButton(title: "Deny", systemImage: "xmark", style: .dangerTinted)
                 denyBtn.isEnabled = !isBusy
                 denyBtn.accessibilityIdentifier = "deny-button-\(req.accessor)"
                 denyBtn.addAction(UIAction { [weak self] _ in
@@ -513,13 +498,13 @@ final class ApprovalsViewController: UIViewController {
         return card
     }
 
-    private func makeMetaCell(label: String, value: String, mono: Bool) -> UIView {
+    private func makeMetaCell(label: String, value: String) -> UIView {
         let s = UIStackView()
         s.axis = .vertical
         s.spacing = 2
         let v = UILabel()
         v.text = value
-        v.font = mono ? Design.fontMonoBold : Design.fontControl
+        v.font = Design.fontControl
         v.textColor = Design.ink
         v.numberOfLines = 2
         s.addArrangedSubview(makeMutedLabel(label))
@@ -530,27 +515,37 @@ final class ApprovalsViewController: UIViewController {
     private func makeMutedLabel(_ text: String) -> UILabel {
         let l = UILabel()
         l.text = text
-        l.font = Design.fontLabel
+        l.font = Design.fontCaption
         l.textColor = Design.muted
         l.numberOfLines = 0
         return l
     }
 
-    private func makeScopePlate(title: String, lines: [String]) -> UIView {
+    private func makeScopeCard(title: String, lines: [String]) -> UIView {
         let box = UIView()
         box.backgroundColor = Design.statusInfoBg
-        box.layer.borderWidth = Design.ruleWidth
-        box.layer.borderColor = Design.statusInfo.cgColor
+        box.layer.cornerRadius = Design.innerRadius
+        box.layer.cornerCurve = .continuous
 
         let s = UIStackView()
         s.translatesAutoresizingMaskIntoConstraints = false
         s.axis = .vertical
         s.spacing = 4
+
+        let hdrRow = UIStackView()
+        hdrRow.axis = .horizontal
+        hdrRow.alignment = .center
+        hdrRow.spacing = 6
+        let icon = UIImageView(image: UIImage(systemName: "checkmark.seal.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)))
+        icon.tintColor = Design.statusInfo
+        icon.setContentHuggingPriority(.required, for: .horizontal)
         let hdr = UILabel()
         hdr.text = title
-        hdr.font = Design.fontLabel
+        hdr.font = Design.fontLabelBold
         hdr.textColor = Design.statusInfo
-        s.addArrangedSubview(hdr)
+        hdrRow.addArrangedSubview(icon)
+        hdrRow.addArrangedSubview(hdr)
+        s.addArrangedSubview(hdrRow)
 
         for line in lines {
             let l = UILabel()
@@ -563,30 +558,43 @@ final class ApprovalsViewController: UIViewController {
         box.addSubview(s)
         NSLayoutConstraint.activate([
             s.topAnchor.constraint(equalTo: box.topAnchor, constant: 10),
-            s.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 10),
-            s.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -10),
+            s.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 12),
+            s.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -12),
             s.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -10)
         ])
         return box
     }
 
-    private func makeBanner(text: String, bg: UIColor, border: UIColor, fg: UIColor) -> UIView {
+    private func makeAlertBanner(icon: String, text: String, bg: UIColor, fg: UIColor) -> UIView {
         let v = UIView()
         v.backgroundColor = bg
-        v.layer.borderWidth = Design.ruleWidth
-        v.layer.borderColor = border.cgColor
+        v.layer.cornerRadius = Design.innerRadius
+        v.layer.cornerCurve = .continuous
+
+        let row = UIStackView()
+        row.translatesAutoresizingMaskIntoConstraints = false
+        row.axis = .horizontal
+        row.alignment = .top
+        row.spacing = 8
+
+        let iv = UIImageView(image: UIImage(systemName: icon, withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)))
+        iv.tintColor = fg
+        iv.setContentHuggingPriority(.required, for: .horizontal)
+
         let l = UILabel()
-        l.translatesAutoresizingMaskIntoConstraints = false
         l.text = text
-        l.font = Design.fontControl
+        l.font = UIFont.systemFont(ofSize: 13.5, weight: .semibold)
         l.textColor = fg
         l.numberOfLines = 0
-        v.addSubview(l)
+
+        row.addArrangedSubview(iv)
+        row.addArrangedSubview(l)
+        v.addSubview(row)
         NSLayoutConstraint.activate([
-            l.topAnchor.constraint(equalTo: v.topAnchor, constant: 10),
-            l.bottomAnchor.constraint(equalTo: v.bottomAnchor, constant: -10),
-            l.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: 12),
-            l.trailingAnchor.constraint(equalTo: v.trailingAnchor, constant: -12)
+            row.topAnchor.constraint(equalTo: v.topAnchor, constant: 11),
+            row.bottomAnchor.constraint(equalTo: v.bottomAnchor, constant: -11),
+            row.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: 12),
+            row.trailingAnchor.constraint(equalTo: v.trailingAnchor, constant: -12)
         ])
         return v
     }

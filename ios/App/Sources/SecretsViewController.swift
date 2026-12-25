@@ -17,7 +17,7 @@ final class SecretsViewController: UIViewController, UITableViewDataSource, UITa
     private let mountStack = UIStackView()
     private let searchBar = UISearchBar()
     private let statusBar = UILabel()
-    private let tableView = UITableView(frame: .zero, style: .plain)
+    private let tableView = UITableView(frame: .zero, style: .insetGrouped)
     private let refreshControl = UIRefreshControl()
 
     init(mount: String = "secret", prefix: String = "") {
@@ -30,7 +30,8 @@ final class SecretsViewController: UIViewController, UITableViewDataSource, UITa
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = prefix.isEmpty ? "Secrets (\(mount)/)" : prefix.split(separator: "/").last.map(String.init) ?? prefix
+        title = prefix.isEmpty ? "Secrets" : (prefix.split(separator: "/").last.map(String.init) ?? prefix)
+        navigationItem.largeTitleDisplayMode = prefix.isEmpty ? .always : .never
         view.backgroundColor = Design.ground
 
         let addBtn = UIBarButtonItem(barButtonSystemItem: .add, target: self, action: #selector(handleAddSecret))
@@ -52,94 +53,85 @@ final class SecretsViewController: UIViewController, UITableViewDataSource, UITa
         let topStack = UIStackView()
         topStack.translatesAutoresizingMaskIntoConstraints = false
         topStack.axis = .vertical
-        topStack.spacing = 0
+        topStack.spacing = 4
         view.addSubview(topStack)
 
-        // Mount selector bar (root only)
+        // Mount selector bar (root only, shown only when >1 KV mounts exist)
         if prefix.isEmpty {
-            mountBar.backgroundColor = Design.panel
+            mountBar.backgroundColor = .clear
             mountStack.translatesAutoresizingMaskIntoConstraints = false
             mountStack.axis = .horizontal
-            mountStack.spacing = 6
+            mountStack.spacing = 8
             mountBar.addSubview(mountStack)
-            let r = Design.makeRule()
-            mountBar.addSubview(r)
             NSLayoutConstraint.activate([
-                mountStack.topAnchor.constraint(equalTo: mountBar.topAnchor, constant: 8),
-                mountStack.leadingAnchor.constraint(equalTo: mountBar.safeAreaLayoutGuide.leadingAnchor, constant: 12),
-                mountStack.bottomAnchor.constraint(equalTo: mountBar.bottomAnchor, constant: -8),
-                r.leadingAnchor.constraint(equalTo: mountBar.leadingAnchor),
-                r.trailingAnchor.constraint(equalTo: mountBar.trailingAnchor),
-                r.bottomAnchor.constraint(equalTo: mountBar.bottomAnchor),
-                r.heightAnchor.constraint(equalToConstant: Design.ruleWidth)
+                mountStack.topAnchor.constraint(equalTo: mountBar.topAnchor, constant: 4),
+                mountStack.leadingAnchor.constraint(equalTo: mountBar.safeAreaLayoutGuide.leadingAnchor, constant: 16),
+                mountStack.bottomAnchor.constraint(equalTo: mountBar.bottomAnchor, constant: -4)
             ])
             mountBar.isHidden = true
             topStack.addArrangedSubview(mountBar)
         } else {
-            // Breadcrumb header
             let crumbWrap = UIView()
-            crumbWrap.backgroundColor = Design.panel
+            crumbWrap.backgroundColor = .clear
             let crumbLbl = UILabel()
             crumbLbl.translatesAutoresizingMaskIntoConstraints = false
             crumbLbl.text = "\(mount)/\(prefix)/"
             crumbLbl.font = Design.fontMonoSmall
             crumbLbl.textColor = Design.muted
             crumbWrap.addSubview(crumbLbl)
-            let r = Design.makeRule()
-            crumbWrap.addSubview(r)
             NSLayoutConstraint.activate([
-                crumbLbl.topAnchor.constraint(equalTo: crumbWrap.topAnchor, constant: 8),
-                crumbLbl.bottomAnchor.constraint(equalTo: crumbWrap.bottomAnchor, constant: -8),
-                crumbLbl.leadingAnchor.constraint(equalTo: crumbWrap.leadingAnchor, constant: 12),
-                crumbLbl.trailingAnchor.constraint(equalTo: crumbWrap.trailingAnchor, constant: -12),
-                r.leadingAnchor.constraint(equalTo: crumbWrap.leadingAnchor),
-                r.trailingAnchor.constraint(equalTo: crumbWrap.trailingAnchor),
-                r.bottomAnchor.constraint(equalTo: crumbWrap.bottomAnchor),
-                r.heightAnchor.constraint(equalToConstant: Design.ruleWidth)
+                crumbLbl.topAnchor.constraint(equalTo: crumbWrap.topAnchor, constant: 6),
+                crumbLbl.bottomAnchor.constraint(equalTo: crumbWrap.bottomAnchor, constant: -2),
+                crumbLbl.leadingAnchor.constraint(equalTo: crumbWrap.leadingAnchor, constant: 20),
+                crumbLbl.trailingAnchor.constraint(equalTo: crumbWrap.trailingAnchor, constant: -20)
             ])
             topStack.addArrangedSubview(crumbWrap)
         }
 
-        // Search bar (root allows recursive search across paths & custom_metadata)
+        // Native minimal iOS search bar blended into grouped background
         searchBar.delegate = self
-        searchBar.placeholder = prefix.isEmpty ? "Search secrets & descriptions…" : "Filter this folder…"
+        searchBar.placeholder = prefix.isEmpty ? "Search secrets & descriptions" : "Filter this folder"
         searchBar.searchBarStyle = .minimal
-        searchBar.backgroundColor = Design.panel
-        searchBar.tintColor = Design.ink
+        searchBar.backgroundColor = .clear
+        searchBar.tintColor = Design.accent
         searchBar.accessibilityIdentifier = "secrets-search-bar"
-        topStack.addArrangedSubview(searchBar)
+        let searchWrap = UIView()
+        searchWrap.backgroundColor = .clear
+        searchBar.translatesAutoresizingMaskIntoConstraints = false
+        searchWrap.addSubview(searchBar)
+        NSLayoutConstraint.activate([
+            searchBar.topAnchor.constraint(equalTo: searchWrap.topAnchor),
+            searchBar.bottomAnchor.constraint(equalTo: searchWrap.bottomAnchor),
+            searchBar.leadingAnchor.constraint(equalTo: searchWrap.leadingAnchor, constant: 8),
+            searchBar.trailingAnchor.constraint(equalTo: searchWrap.trailingAnchor, constant: -8)
+        ])
+        topStack.addArrangedSubview(searchWrap)
 
-        let searchRule = Design.makeRule()
-        searchRule.heightAnchor.constraint(equalToConstant: Design.ruleWidth).isActive = true
-        topStack.addArrangedSubview(searchRule)
-
-        statusBar.font = Design.fontLabel
+        statusBar.font = Design.fontCaption
         statusBar.textColor = Design.muted
-        statusBar.backgroundColor = Design.ground
         statusBar.numberOfLines = 0
         statusBar.isHidden = true
 
         let statusWrap = UIView()
-        statusWrap.backgroundColor = Design.ground
+        statusWrap.backgroundColor = .clear
         statusBar.translatesAutoresizingMaskIntoConstraints = false
         statusWrap.addSubview(statusBar)
         NSLayoutConstraint.activate([
-            statusBar.topAnchor.constraint(equalTo: statusWrap.topAnchor, constant: 6),
-            statusBar.bottomAnchor.constraint(equalTo: statusWrap.bottomAnchor, constant: -6),
-            statusBar.leadingAnchor.constraint(equalTo: statusWrap.leadingAnchor, constant: 12),
-            statusBar.trailingAnchor.constraint(equalTo: statusWrap.trailingAnchor, constant: -12)
+            statusBar.topAnchor.constraint(equalTo: statusWrap.topAnchor, constant: 2),
+            statusBar.bottomAnchor.constraint(equalTo: statusWrap.bottomAnchor, constant: -2),
+            statusBar.leadingAnchor.constraint(equalTo: statusWrap.leadingAnchor, constant: 20),
+            statusBar.trailingAnchor.constraint(equalTo: statusWrap.trailingAnchor, constant: -20)
         ])
         topStack.addArrangedSubview(statusWrap)
 
         tableView.translatesAutoresizingMaskIntoConstraints = false
         tableView.backgroundColor = Design.ground
-        tableView.separatorColor = Design.rule
-        tableView.separatorInset = .zero
+        tableView.separatorInset = UIEdgeInsets(top: 0, left: 60, bottom: 0, right: 0)
         tableView.dataSource = self
         tableView.delegate = self
         tableView.keyboardDismissMode = .onDrag
         tableView.register(SecretRowCell.self, forCellReuseIdentifier: SecretRowCell.reuseID)
-        refreshControl.tintColor = Design.ink
+        refreshControl.tintColor = Design.accent
         refreshControl.addTarget(self, action: #selector(handleRefresh), for: .valueChanged)
         tableView.refreshControl = refreshControl
         view.addSubview(tableView)
@@ -176,14 +168,18 @@ final class SecretsViewController: UIViewController, UITableViewDataSource, UITa
         mountBar.isHidden = availableMounts.count <= 1
         for m in availableMounts {
             let active = (m.path == mount)
-            let btn = UIButton(type: .system)
-            btn.setTitle("\(m.path)/", for: .normal)
-            btn.titleLabel?.font = Design.fontMonoBold
-            btn.backgroundColor = active ? Design.ink : Design.panel
-            btn.setTitleColor(active ? Design.onInk : Design.ink, for: .normal)
-            btn.layer.borderWidth = Design.ruleWidth
-            btn.layer.borderColor = Design.rule.cgColor
-            btn.contentEdgeInsets = UIEdgeInsets(top: 6, left: 10, bottom: 6, right: 10)
+            var cfg: UIButton.Configuration = active ? .filled() : .gray()
+            cfg.cornerStyle = .capsule
+            cfg.title = "\(m.path)/"
+            cfg.baseBackgroundColor = active ? Design.accent : nil
+            cfg.baseForegroundColor = active ? .white : Design.ink
+            cfg.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
+            cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+                var out = incoming
+                out.font = Design.fontMonoBold
+                return out
+            }
+            let btn = UIButton(configuration: cfg)
             btn.addAction(UIAction { [weak self] _ in
                 guard let self = self, m.path != self.mount else { return }
                 let next = SecretsViewController(mount: m.path, prefix: "")
@@ -203,7 +199,7 @@ final class SecretsViewController: UIViewController, UITableViewDataSource, UITa
         Task {
             do {
                 var fetched = try await client.listKVKeys(mount: mount, prefix: prefix)
-                // Enrich leaf secrets with _description in parallel (metadata-only, zero values read!)
+                // Enrich leaf secrets with _description in parallel (metadata-only, zero values read)
                 await withTaskGroup(of: (Int, String?).self) { group in
                     for (idx, item) in fetched.enumerated() where !item.isFolder {
                         group.addTask {
@@ -304,13 +300,20 @@ final class SecretsViewController: UIViewController, UITableViewDataSource, UITa
             self?.navigationController?.pushViewController(detail, animated: true)
         }
         let nav = UINavigationController(rootViewController: editVC)
-        Design.styleNavBar(nav.navigationBar)
+        Design.styleNavBar(nav.navigationBar, prefersLargeTitles: false)
         present(nav, animated: true)
     }
 
     // MARK: - UITableViewDataSource / Delegate
 
     private var activeList: [SecretItem] { isSearching ? filteredSearch : items }
+
+    func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+        if isSearching {
+            return "\(activeList.count) Result\(activeList.count == 1 ? "" : "s")"
+        }
+        return prefix.isEmpty ? "\(mount)/" : nil
+    }
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         activeList.count
@@ -339,26 +342,25 @@ final class SecretsViewController: UIViewController, UITableViewDataSource, UITa
 private final class SecretRowCell: UITableViewCell {
     static let reuseID = "SecretRowCell"
 
-    private let kindBadge = UILabel()
+    private let iconBox = UIView()
+    private let iconView = UIImageView()
     private let titleLabel = UILabel()
     private let descLabel = UILabel()
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
         backgroundColor = Design.panel
-        selectedBackgroundView = {
-            let v = UIView()
-            v.backgroundColor = Design.ground
-            return v
-        }()
 
-        kindBadge.translatesAutoresizingMaskIntoConstraints = false
-        kindBadge.font = UIFont.monospacedSystemFont(ofSize: 11, weight: .bold)
-        kindBadge.textAlignment = .center
-        kindBadge.layer.borderWidth = 1
+        iconBox.translatesAutoresizingMaskIntoConstraints = false
+        iconBox.layer.cornerRadius = 9
+        iconBox.layer.cornerCurve = .continuous
+
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+        iconView.contentMode = .scaleAspectFit
+        iconBox.addSubview(iconView)
 
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
-        titleLabel.font = Design.fontMonoBold
+        titleLabel.font = UIFont.systemFont(ofSize: 16, weight: .semibold)
         titleLabel.textColor = Design.ink
         titleLabel.numberOfLines = 2
 
@@ -370,20 +372,23 @@ private final class SecretRowCell: UITableViewCell {
         let textStack = UIStackView(arrangedSubviews: [titleLabel, descLabel])
         textStack.translatesAutoresizingMaskIntoConstraints = false
         textStack.axis = .vertical
-        textStack.spacing = 3
+        textStack.spacing = 2
 
-        contentView.addSubview(kindBadge)
+        contentView.addSubview(iconBox)
         contentView.addSubview(textStack)
 
         NSLayoutConstraint.activate([
-            kindBadge.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 12),
-            kindBadge.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
-            kindBadge.widthAnchor.constraint(equalToConstant: 36),
-            kindBadge.heightAnchor.constraint(equalToConstant: 24),
+            iconBox.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 16),
+            iconBox.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+            iconBox.widthAnchor.constraint(equalToConstant: 34),
+            iconBox.heightAnchor.constraint(equalToConstant: 34),
 
-            textStack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 12),
-            textStack.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -12),
-            textStack.leadingAnchor.constraint(equalTo: kindBadge.trailingAnchor, constant: 10),
+            iconView.centerXAnchor.constraint(equalTo: iconBox.centerXAnchor),
+            iconView.centerYAnchor.constraint(equalTo: iconBox.centerYAnchor),
+
+            textStack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 11),
+            textStack.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -11),
+            textStack.leadingAnchor.constraint(equalTo: iconBox.trailingAnchor, constant: 12),
             textStack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -12)
         ])
     }
@@ -392,20 +397,20 @@ private final class SecretRowCell: UITableViewCell {
 
     func configure(item: SecretItem, showFullPath: Bool) {
         accessibilityIdentifier = "secret-row-\(item.fullPath)"
+        let symCfg = UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold)
+
         if item.isFolder {
-            kindBadge.text = "DIR"
-            kindBadge.backgroundColor = Design.ground
-            kindBadge.textColor = Design.ink
-            kindBadge.layer.borderColor = Design.rule.cgColor
-            titleLabel.text = item.name
+            iconBox.backgroundColor = Design.statusInfoBg
+            iconView.image = UIImage(systemName: "folder.fill", withConfiguration: symCfg)
+            iconView.tintColor = Design.statusInfo
+            titleLabel.text = item.name.hasSuffix("/") ? String(item.name.dropLast()) : item.name
             descLabel.isHidden = true
             accessoryType = .disclosureIndicator
         } else {
             let isSensitive = item.fullPath.hasPrefix("sensitive/")
-            kindBadge.text = isSensitive ? "SEC" : "KEY"
-            kindBadge.backgroundColor = isSensitive ? Design.statusWarnBg : Design.statusInfoBg
-            kindBadge.textColor = isSensitive ? Design.statusWarnText : Design.statusInfo
-            kindBadge.layer.borderColor = (isSensitive ? Design.statusWarn : Design.statusInfo).cgColor
+            iconBox.backgroundColor = isSensitive ? Design.statusWarnBg : Design.accentSoft
+            iconView.image = UIImage(systemName: isSensitive ? "lock.fill" : "key.fill", withConfiguration: symCfg)
+            iconView.tintColor = isSensitive ? Design.statusWarn : Design.accent
             titleLabel.text = showFullPath ? item.fullPath : item.name
             if let desc = item.descriptionText, !desc.isEmpty {
                 descLabel.text = desc
