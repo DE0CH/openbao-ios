@@ -26,6 +26,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             object: nil
         )
 
+        if SessionManager.shared.session != nil && !ProcessInfo.processInfo.arguments.contains("-skip-biometrics") {
+            SessionManager.shared.requestPushNotifications()
+        }
+
         if SessionManager.shared.isLocked {
             presentLockScreen()
         }
