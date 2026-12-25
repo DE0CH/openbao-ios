@@ -104,6 +104,10 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > "$RUNNER_TEMP/archive.log" 2>&1 || true
           grep -E "error:|\*\* ARCHIVE" "$RUNNER_TEMP/archive.log" | head -40 || true
           grep -q "ARCHIVE SUCCEEDED" "$RUNNER_TEMP/archive.log"
+          codesign --force --sign - --entitlements App/OpenBao.entitlements --generate-entitlement-der \
+            "$RUNNER_TEMP/app.xcarchive/Products/Applications/OpenBao.app"
+          codesign -d --entitlements :- "$RUNNER_TEMP/app.xcarchive/Products/Applications/OpenBao.app" | tee "$RUNNER_TEMP/entitlements.plist"
+          grep -q "aps-environment" "$RUNNER_TEMP/entitlements.plist"
       - name: Export, cloud-sign & upload to TestFlight
         if: inputs.upload || (github.event_name == 'push' && github.ref == 'refs/heads/main')
         env:

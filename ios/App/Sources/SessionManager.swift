@@ -9,6 +9,7 @@ extension Notification.Name {
     static let openBaoPendingCountChanged = Notification.Name("openBaoPendingCountChanged")
     static let openBaoOpenApproval = Notification.Name("openBaoOpenApproval")
     static let openBaoOpenWebPath = Notification.Name("openBaoOpenWebPath")
+    static let openBaoAPNSStatusChanged = Notification.Name("openBaoAPNSStatusChanged")
 }
 
 /// Manages the authenticated OpenBao session, Keychain persistence, automatic token renewal,
@@ -247,13 +248,17 @@ final class SessionManager {
 
     func requestPushNotifications() {
         let center = UNUserNotificationCenter.current()
-        center.requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
+        center.requestAuthorization(options: [.alert, .badge, .sound]) { granted, error in
             DispatchQueue.main.async {
                 if granted {
+                    self.apnsStatusText = "Requesting APNs token…"
                     UIApplication.shared.registerForRemoteNotifications()
+                } else if let error = error {
+                    self.apnsStatusText = "Push authorization error: \(error.localizedDescription)"
                 } else {
                     self.apnsStatusText = "Notifications disabled in iOS Settings"
                 }
+                NotificationCenter.default.post(name: .openBaoAPNSStatusChanged, object: self)
             }
         }
     }
@@ -269,6 +274,7 @@ final class SessionManager {
 
     func handleAPNSRegistrationError(_ error: Error) {
         apnsStatusText = "APNs unavailable: \(error.localizedDescription)"
+        NotificationCenter.default.post(name: .openBaoAPNSStatusChanged, object: self)
     }
 
     func syncAPNSDeviceIfPossible() async {
@@ -276,9 +282,11 @@ final class SessionManager {
         guard let tokenHex = pendingDeviceTokenHex ?? KeychainStore.shared.savedAPNSDeviceToken, !tokenHex.isEmpty else {
             if let status = try? await activeClient.fetchAPNSDeviceStatus() {
                 apnsServerEnabled = status.apnsEnabled
-                apnsStatusText = status.apnsEnabled
-                    ? "Server APNs ready (grant iOS push permission)"
-                    : "Server APNs not configured"
+                if apnsStatusText == "Not registered" {
+                    apnsStatusText = status.apnsEnabled
+                        ? "Waiting for iOS APNs device token"
+                        : "Server APNs not configured"
+                }
             }
             return
         }
@@ -297,6 +305,7 @@ final class SessionManager {
         } catch {
             apnsStatusText = "Push registration failed: \(error.localizedDescription)"
         }
+        NotificationCenter.default.post(name: .openBaoAPNSStatusChanged, object: self)
     }
 
     // MARK: - Clipboard Auto-Clearing Helper

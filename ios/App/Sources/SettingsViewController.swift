@@ -17,6 +17,16 @@ final class SettingsViewController: UIViewController {
         navigationItem.largeTitleDisplayMode = .always
         view.backgroundColor = Design.ground
         setupLayout()
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleAPNSStatusChanged),
+            name: .openBaoAPNSStatusChanged,
+            object: nil
+        )
+    }
+
+    @objc private func handleAPNSStatusChanged() {
+        loadStatus()
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -155,7 +165,7 @@ final class SettingsViewController: UIViewController {
         let serverState: String
         let pushOk: Bool
         if let ds = deviceStatus {
-            pushOk = ds.apnsEnabled
+            pushOk = ds.apnsEnabled && ds.deviceCount > 0
             serverState = ds.apnsEnabled
                 ? "Active · \(ds.deviceCount) device(s) registered"
                 : "Server APNs key not configured"
@@ -163,6 +173,7 @@ final class SettingsViewController: UIViewController {
             pushOk = false
             serverState = SessionManager.shared.apnsStatusText
         }
+        let deviceState = SessionManager.shared.apnsStatusText
         let pushNote = makeMutedLabel("Receive instant iOS notifications with Lock Screen Approve & Deny actions whenever an agent requests elevated access.")
         let pushBtn = Design.makeButton(title: "Enable / Re-register Push", systemImage: "bell.badge.fill", style: .tinted)
         pushBtn.accessibilityIdentifier = "settings-push-register"
@@ -172,6 +183,7 @@ final class SettingsViewController: UIViewController {
             title: "Approval Push Notifications",
             rows: [
                 makeKVRow(icon: "bell.badge.fill", iconColor: pushOk ? Design.statusOk : Design.statusWarn, label: "Status", value: serverState, mono: false),
+                makeKVRow(icon: "iphone", iconColor: pushOk ? Design.accent : Design.muted, label: "This Device", value: deviceState, mono: false),
                 pushNote
             ],
             footerButton: pushBtn
