@@ -23,7 +23,10 @@ final class SessionManager {
     private(set) var isLocked: Bool = false
     private(set) var lastBackgroundDate: Date?
     private(set) var apnsStatusText: String = "Not registered"
-    private(set) var apnsServerEnabled: Bool = false
+    private var pushTask: Task<Void, Never>?
+    private let retryDelays = [2, 8, 30]
+    private var registrationFailures = 0
+    private var signingOut = false
     private(set) var pendingApprovalCount: Int = 0
 
     private var renewTimer: Timer?
@@ -60,6 +63,9 @@ final class SessionManager {
     }
 
     func activateSession(_ newSession: StoredSession, persist: Bool = true, locked: Bool = false) {
+        pushTask?.cancel()
+        pendingDeviceTokenHex = nil
+        apnsStatusText = "Not registered"
         self.session = newSession
         self.client = OpenBaoClient(baseURLString: newSession.serverURL, token: newSession.token)
         self.isLocked = locked
@@ -72,15 +78,21 @@ final class SessionManager {
 
         Task {
             await refreshAndRenewIfNeeded(forceLookup: true)
-            await syncAPNSDeviceIfPossible()
         }
+        requestPushNotifications()
     }
 
     func signOut() async {
+        guard !signingOut else { return }
+        signingOut = true
+        defer { signingOut = false }
+        pushTask?.cancel()
         let activeClient = client
         if let tokenHex = pendingDeviceTokenHex ?? KeychainStore.shared.savedAPNSDeviceToken {
             try? await activeClient?.unregisterAPNSDevice(deviceToken: tokenHex)
         }
+        pendingDeviceTokenHex = nil
+        KeychainStore.shared.savedAPNSDeviceToken = nil
         stopRenewTimer()
         KeychainStore.shared.clearSession()
         session = nil
@@ -198,6 +210,7 @@ final class SessionManager {
         do {
             if forceLookup {
                 let info = try await activeClient.lookupSelf()
+                guard activeClient === client, !signingOut else { return }
                 current.displayName = info.displayName
                 current.entityID = info.entityID
                 current.policies = info.policies
@@ -210,6 +223,7 @@ final class SessionManager {
 
             if current.shouldRenewNow || (forceLookup && current.renewable && current.ttlSeconds < 1800) {
                 let renewed = try await activeClient.renewSelf()
+                guard activeClient === client, !signingOut else { return }
                 current.ttlSeconds = renewed.ttl
                 current.renewable = renewed.renewable
                 if !renewed.policies.isEmpty {
@@ -221,6 +235,7 @@ final class SessionManager {
                 NotificationCenter.default.post(name: .openBaoTokenRenewed, object: self)
             }
         } catch let err as OpenBaoError where err.isAuthFailure {
+            guard activeClient === client else { return }
             await signOut()
         } catch {
             // Keep session on transient network failure; retry on next tick/foreground
@@ -246,66 +261,107 @@ final class SessionManager {
 
     // MARK: - APNs Push Registration
 
-    func requestPushNotifications() {
-        let center = UNUserNotificationCenter.current()
-        center.requestAuthorization(options: [.alert, .badge, .sound]) { granted, error in
-            DispatchQueue.main.async {
-                if granted {
-                    self.apnsStatusText = "Requesting APNs token…"
-                    UIApplication.shared.registerForRemoteNotifications()
-                } else if let error = error {
-                    self.apnsStatusText = "Push authorization error: \(error.localizedDescription)"
-                } else {
-                    self.apnsStatusText = "Notifications disabled in iOS Settings"
-                }
-                NotificationCenter.default.post(name: .openBaoAPNSStatusChanged, object: self)
-            }
-        }
+    private func setPushStatus(_ text: String) {
+        apnsStatusText = text
+        NotificationCenter.default.post(name: .openBaoAPNSStatusChanged, object: self)
     }
 
-    func handleAPNSDeviceToken(_ tokenData: Data) {
-        let hex = tokenData.map { String(format: "%02x", $0) }.joined()
-        pendingDeviceTokenHex = hex
-        KeychainStore.shared.savedAPNSDeviceToken = hex
-        Task {
-            await syncAPNSDeviceIfPossible()
+    func requestPushNotifications() {
+        guard client != nil, !signingOut else { return }
+        if ProcessInfo.processInfo.arguments.contains("-skip-biometrics") {
+            #if targetEnvironment(simulator)
+            if KeychainStore.shared.launchArgValue("-simulate-push") == "yes",
+               client?.baseURLString == "http://127.0.0.1:8765/flaky" {
+                handleAPNSDeviceToken(Data(repeating: 1, count: 32))
+            }
+            #endif
+            return
+        }
+        pushTask?.cancel()
+        registrationFailures = 0
+        pushTask = Task {
+            do {
+                let granted = try await UNUserNotificationCenter.current()
+                    .requestAuthorization(options: [.alert, .badge, .sound])
+                guard !Task.isCancelled else { return }
+                guard granted else {
+                    setPushStatus("Notifications disabled in iOS Settings")
+                    return
+                }
+                setPushStatus("Requesting APNs token…")
+                UIApplication.shared.registerForRemoteNotifications()
+            } catch {
+                guard !Task.isCancelled else { return }
+                setPushStatus("Push authorization error: \(error.localizedDescription)")
+            }
         }
     }
 
     func handleAPNSRegistrationError(_ error: Error) {
-        apnsStatusText = "APNs unavailable: \(error.localizedDescription)"
-        NotificationCenter.default.post(name: .openBaoAPNSStatusChanged, object: self)
-    }
-
-    func syncAPNSDeviceIfPossible() async {
-        guard let activeClient = client else { return }
-        guard let tokenHex = pendingDeviceTokenHex ?? KeychainStore.shared.savedAPNSDeviceToken, !tokenHex.isEmpty else {
-            if let status = try? await activeClient.fetchAPNSDeviceStatus() {
-                apnsServerEnabled = status.apnsEnabled
-                if apnsStatusText == "Not registered" {
-                    apnsStatusText = status.apnsEnabled
-                        ? "Waiting for iOS APNs device token"
-                        : "Server APNs not configured"
-                }
-            }
+        guard client != nil, !signingOut else { return }
+        pushTask?.cancel()
+        guard registrationFailures < retryDelays.count else {
+            setPushStatus("APNs unavailable: \(error.localizedDescription)")
             return
         }
+        let delay = retryDelays[registrationFailures]
+        registrationFailures += 1
+        setPushStatus("APNs unavailable · retrying in \(delay)s")
+        pushTask = Task {
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            UIApplication.shared.registerForRemoteNotifications()
+        }
+    }
+
+    func handleAPNSDeviceToken(_ tokenData: Data) {
+        guard let activeClient = client, !signingOut, !tokenData.isEmpty else { return }
+        pushTask?.cancel()
+        registrationFailures = 0
+        let hex = tokenData.map { String(format: "%02x", $0) }.joined()
+        pendingDeviceTokenHex = hex
+        // Only use the persisted token for cleanup on sign-out. APNs can rotate it.
+        KeychainStore.shared.savedAPNSDeviceToken = hex
         #if DEBUG
         let env = "sandbox"
         #else
         let env = "production"
         #endif
-        let name = UIDevice.current.name
-        do {
-            let res = try await activeClient.registerAPNSDevice(deviceToken: tokenHex, environment: env, deviceName: name)
-            apnsServerEnabled = res.apnsEnabled
-            apnsStatusText = res.apnsEnabled
-                ? "Registered (\(env)) · pushes active"
-                : "Device registered · server APNs key pending"
-        } catch {
-            apnsStatusText = "Push registration failed: \(error.localizedDescription)"
+        pushTask = Task {
+            for (attempt, delay) in ([0] + retryDelays).enumerated() {
+                if delay > 0 {
+                    setPushStatus("Registration failed · retrying in \(delay)s")
+                    try? await Task.sleep(for: .seconds(delay))
+                }
+                guard !Task.isCancelled else { return }
+                setPushStatus("Registering with OpenBao…")
+                do {
+                    let result = try await activeClient.registerAPNSDevice(
+                        deviceToken: hex, environment: env, deviceName: UIDevice.current.name
+                    )
+                    guard !Task.isCancelled else { return }
+                    guard result.registered else {
+                        setPushStatus("OpenBao did not confirm registration")
+                        return
+                    }
+                    setPushStatus(result.apnsEnabled
+                        ? "Registered (\(env)) · pushes active"
+                        : "Device registered · server APNs key pending")
+                    return
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    if attempt < retryDelays.count, let failure = error as? OpenBaoError {
+                        switch failure {
+                        case .networkError, .apiError(408, _), .apiError(429, _), .apiError(500...599, _):
+                            continue
+                        default: break
+                        }
+                    }
+                    setPushStatus("Push registration failed: \(error.localizedDescription)")
+                    return
+                }
+            }
         }
-        NotificationCenter.default.post(name: .openBaoAPNSStatusChanged, object: self)
     }
 
     // MARK: - Clipboard Auto-Clearing Helper

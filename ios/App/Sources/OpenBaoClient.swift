@@ -108,10 +108,6 @@ final class OpenBaoClient {
             throw OpenBaoError.apiError(http.statusCode, errMessages.isEmpty ? "Permission denied." : errMessages)
         }
 
-        if http.statusCode == 204 || data.isEmpty {
-            return [:]
-        }
-
         guard (200..<300).contains(http.statusCode) else {
             throw OpenBaoError.apiError(http.statusCode, errMessages)
         }

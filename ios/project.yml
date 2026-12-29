@@ -24,6 +24,7 @@ targets:
       path: App/OpenBao.entitlements
       properties:
         aps-environment: production
+        com.apple.developer.usernotifications.time-sensitive: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.de0ch.openbao

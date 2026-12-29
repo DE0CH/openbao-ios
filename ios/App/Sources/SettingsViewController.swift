@@ -8,6 +8,8 @@ final class SettingsViewController: UIViewController {
     private let refreshControl = UIRefreshControl()
     private let stack = UIStackView()
 
+    private weak var pushStatusLabel: UILabel?
+    private var statusTask: Task<Void, Never>?
     private var health: ClusterHealth?
     private var deviceStatus: DeviceRegistryStatus?
 
@@ -17,6 +19,7 @@ final class SettingsViewController: UIViewController {
         navigationItem.largeTitleDisplayMode = .always
         view.backgroundColor = Design.ground
         setupLayout()
+        render()
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(handleAPNSStatusChanged),
@@ -26,7 +29,7 @@ final class SettingsViewController: UIViewController {
     }
 
     @objc private func handleAPNSStatusChanged() {
-        loadStatus()
+        pushStatusLabel?.text = SessionManager.shared.apnsStatusText
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -66,21 +69,22 @@ final class SettingsViewController: UIViewController {
     }
 
     private func loadStatus() {
+        guard statusTask == nil else { return }
         guard let client = SessionManager.shared.client else {
-            render()
+            refreshControl.endRefreshing()
             return
         }
-        Task {
+        statusTask = Task { [weak self] in
+            async let health = try? client.fetchHealth()
+            async let devices = try? client.fetchAPNSDeviceStatus()
             await SessionManager.shared.refreshAndRenewIfNeeded(forceLookup: true)
-            async let h = try? client.fetchHealth()
-            async let d = try? client.fetchAPNSDeviceStatus()
-            let (healthRes, devRes) = await (h, d)
-            await MainActor.run {
-                self.health = healthRes
-                self.deviceStatus = devRes
-                self.refreshControl.endRefreshing()
-                self.render()
-            }
+            let results = await (health, devices)
+            guard let self else { return }
+            statusTask = nil
+            refreshControl.endRefreshing()
+            guard client === SessionManager.shared.client else { return }
+            (self.health, deviceStatus) = results
+            render()
         }
     }
 
@@ -171,9 +175,11 @@ final class SettingsViewController: UIViewController {
                 : "Server APNs key not configured"
         } else {
             pushOk = false
-            serverState = SessionManager.shared.apnsStatusText
+            serverState = "Server status unavailable"
         }
-        let deviceState = SessionManager.shared.apnsStatusText
+        let deviceLabel = UILabel()
+        deviceLabel.accessibilityIdentifier = "settings-push-status"
+        pushStatusLabel = deviceLabel
         let pushNote = makeMutedLabel("Receive instant iOS notifications with Lock Screen Approve & Deny actions whenever an agent requests elevated access.")
         let pushBtn = Design.makeButton(title: "Enable / Re-register Push", systemImage: "bell.badge.fill", style: .tinted)
         pushBtn.accessibilityIdentifier = "settings-push-register"
@@ -183,7 +189,7 @@ final class SettingsViewController: UIViewController {
             title: "Approval Push Notifications",
             rows: [
                 makeKVRow(icon: "bell.badge.fill", iconColor: pushOk ? Design.statusOk : Design.statusWarn, label: "Status", value: serverState, mono: false),
-                makeKVRow(icon: "iphone", iconColor: pushOk ? Design.accent : Design.muted, label: "This Device", value: deviceState, mono: false),
+                makeKVRow(icon: "iphone", iconColor: pushOk ? Design.accent : Design.muted, label: "This Device", value: SessionManager.shared.apnsStatusText, mono: false, valueLabel: deviceLabel),
                 pushNote
             ],
             footerButton: pushBtn
@@ -235,7 +241,7 @@ final class SettingsViewController: UIViewController {
         stack.addArrangedSubview(card)
     }
 
-    private func makeKVRow(icon: String, iconColor: UIColor, label: String, value: String, mono: Bool) -> UIView {
+    private func makeKVRow(icon: String, iconColor: UIColor, label: String, value: String, mono: Bool, valueLabel: UILabel? = nil) -> UIView {
         let outer = UIStackView()
         outer.axis = .horizontal
         outer.alignment = .center
@@ -252,7 +258,7 @@ final class SettingsViewController: UIViewController {
         k.font = Design.fontCaption
         k.textColor = Design.muted
 
-        let v = UILabel()
+        let v = valueLabel ?? UILabel()
         v.text = value
         v.font = mono ? Design.fontMono : Design.fontControl
         v.textColor = Design.ink
@@ -332,13 +338,6 @@ final class SettingsViewController: UIViewController {
 
     @objc private func handleRegisterPush() {
         SessionManager.shared.requestPushNotifications()
-        Task {
-            await SessionManager.shared.syncAPNSDeviceIfPossible()
-            await MainActor.run {
-                ToastBanner.show("Push notification sync requested")
-                self.loadStatus()
-            }
-        }
     }
 
     @objc private func handleLockNow() {
