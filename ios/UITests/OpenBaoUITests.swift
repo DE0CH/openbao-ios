@@ -43,8 +43,9 @@ final class OpenBaoUITests: XCTestCase {
         app.tabBars.buttons["Approvals"].tap()
         settings.tap()
         XCTAssertTrue(renew.waitForExistence(timeout: 3))
-        let registered = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "pushes active")).firstMatch
-        XCTAssertTrue(registered.waitForExistence(timeout: 12))
+        let status = app.staticTexts["settings-push-status"]
+        let registered = expectation(for: NSPredicate(format: "label CONTAINS %@", "pushes active"), evaluatedWith: status)
+        wait(for: [registered], timeout: 12)
     }
 
     func testFullHybridFlow() {

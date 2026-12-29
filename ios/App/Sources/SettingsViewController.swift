@@ -8,6 +8,7 @@ final class SettingsViewController: UIViewController {
     private let refreshControl = UIRefreshControl()
     private let stack = UIStackView()
 
+    private weak var pushStatusLabel: UILabel?
     private var statusTask: Task<Void, Never>?
     private var health: ClusterHealth?
     private var deviceStatus: DeviceRegistryStatus?
@@ -28,7 +29,7 @@ final class SettingsViewController: UIViewController {
     }
 
     @objc private func handleAPNSStatusChanged() {
-        render()
+        pushStatusLabel?.text = SessionManager.shared.apnsStatusText
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -176,7 +177,9 @@ final class SettingsViewController: UIViewController {
             pushOk = false
             serverState = "Server status unavailable"
         }
-        let deviceState = SessionManager.shared.apnsStatusText
+        let deviceLabel = UILabel()
+        deviceLabel.accessibilityIdentifier = "settings-push-status"
+        pushStatusLabel = deviceLabel
         let pushNote = makeMutedLabel("Receive instant iOS notifications with Lock Screen Approve & Deny actions whenever an agent requests elevated access.")
         let pushBtn = Design.makeButton(title: "Enable / Re-register Push", systemImage: "bell.badge.fill", style: .tinted)
         pushBtn.accessibilityIdentifier = "settings-push-register"
@@ -186,7 +189,7 @@ final class SettingsViewController: UIViewController {
             title: "Approval Push Notifications",
             rows: [
                 makeKVRow(icon: "bell.badge.fill", iconColor: pushOk ? Design.statusOk : Design.statusWarn, label: "Status", value: serverState, mono: false),
-                makeKVRow(icon: "iphone", iconColor: pushOk ? Design.accent : Design.muted, label: "This Device", value: deviceState, mono: false),
+                makeKVRow(icon: "iphone", iconColor: pushOk ? Design.accent : Design.muted, label: "This Device", value: SessionManager.shared.apnsStatusText, mono: false, valueLabel: deviceLabel),
                 pushNote
             ],
             footerButton: pushBtn
@@ -238,7 +241,7 @@ final class SettingsViewController: UIViewController {
         stack.addArrangedSubview(card)
     }
 
-    private func makeKVRow(icon: String, iconColor: UIColor, label: String, value: String, mono: Bool) -> UIView {
+    private func makeKVRow(icon: String, iconColor: UIColor, label: String, value: String, mono: Bool, valueLabel: UILabel? = nil) -> UIView {
         let outer = UIStackView()
         outer.axis = .horizontal
         outer.alignment = .center
@@ -255,7 +258,7 @@ final class SettingsViewController: UIViewController {
         k.font = Design.fontCaption
         k.textColor = Design.muted
 
-        let v = UILabel()
+        let v = valueLabel ?? UILabel()
         v.text = value
         v.font = mono ? Design.fontMono : Design.fontControl
         v.textColor = Design.ink
