@@ -2,6 +2,7 @@ import UIKit
 
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
+    private var returningFromBackground = false
     private var privacyShield: UIView?
     private var lockOverlay: LockViewController?
 
@@ -26,10 +27,6 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             object: nil
         )
 
-        if SessionManager.shared.session != nil && !ProcessInfo.processInfo.arguments.contains("-skip-biometrics") {
-            SessionManager.shared.requestPushNotifications()
-        }
-
         if SessionManager.shared.isLocked {
             presentLockScreen()
         }
@@ -37,9 +34,6 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     @objc private func sessionChanged() {
         installRootController(animated: false)
-        if SessionManager.shared.session != nil && !ProcessInfo.processInfo.arguments.contains("-skip-biometrics") {
-            SessionManager.shared.requestPushNotifications()
-        }
     }
 
     private func installRootController(animated: Bool) {
@@ -61,11 +55,16 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
+        returningFromBackground = true
         SessionManager.shared.noteEnteredBackground()
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
         hidePrivacyShield()
+        if returningFromBackground {
+            returningFromBackground = false
+            SessionManager.shared.requestPushNotifications()
+        }
         if SessionManager.shared.checkLockOnForeground() {
             presentLockScreen()
         } else if SessionManager.shared.session != nil {

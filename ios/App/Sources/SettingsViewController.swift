@@ -8,6 +8,7 @@ final class SettingsViewController: UIViewController {
     private let refreshControl = UIRefreshControl()
     private let stack = UIStackView()
 
+    private var statusTask: Task<Void, Never>?
     private var health: ClusterHealth?
     private var deviceStatus: DeviceRegistryStatus?
 
@@ -17,6 +18,7 @@ final class SettingsViewController: UIViewController {
         navigationItem.largeTitleDisplayMode = .always
         view.backgroundColor = Design.ground
         setupLayout()
+        render()
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(handleAPNSStatusChanged),
@@ -26,7 +28,7 @@ final class SettingsViewController: UIViewController {
     }
 
     @objc private func handleAPNSStatusChanged() {
-        loadStatus()
+        render()
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -66,21 +68,22 @@ final class SettingsViewController: UIViewController {
     }
 
     private func loadStatus() {
+        guard statusTask == nil else { return }
         guard let client = SessionManager.shared.client else {
-            render()
+            refreshControl.endRefreshing()
             return
         }
-        Task {
+        statusTask = Task { [weak self] in
+            async let health = try? client.fetchHealth()
+            async let devices = try? client.fetchAPNSDeviceStatus()
             await SessionManager.shared.refreshAndRenewIfNeeded(forceLookup: true)
-            async let h = try? client.fetchHealth()
-            async let d = try? client.fetchAPNSDeviceStatus()
-            let (healthRes, devRes) = await (h, d)
-            await MainActor.run {
-                self.health = healthRes
-                self.deviceStatus = devRes
-                self.refreshControl.endRefreshing()
-                self.render()
-            }
+            let results = await (health, devices)
+            guard let self else { return }
+            statusTask = nil
+            refreshControl.endRefreshing()
+            guard client === SessionManager.shared.client else { return }
+            (self.health, deviceStatus) = results
+            render()
         }
     }
 
@@ -171,7 +174,7 @@ final class SettingsViewController: UIViewController {
                 : "Server APNs key not configured"
         } else {
             pushOk = false
-            serverState = SessionManager.shared.apnsStatusText
+            serverState = "Server status unavailable"
         }
         let deviceState = SessionManager.shared.apnsStatusText
         let pushNote = makeMutedLabel("Receive instant iOS notifications with Lock Screen Approve & Deny actions whenever an agent requests elevated access.")
@@ -332,13 +335,6 @@ final class SettingsViewController: UIViewController {
 
     @objc private func handleRegisterPush() {
         SessionManager.shared.requestPushNotifications()
-        Task {
-            await SessionManager.shared.syncAPNSDeviceIfPossible()
-            await MainActor.run {
-                ToastBanner.show("Push notification sync requested")
-                self.loadStatus()
-            }
-        }
     }
 
     @objc private func handleLockNow() {

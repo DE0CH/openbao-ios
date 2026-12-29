@@ -27,6 +27,26 @@ final class OpenBaoUITests: XCTestCase {
         add(att)
     }
 
+    func testSettingsWhileHealthIsSlowAndPushRegistrationRetries() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-reset", "-skip-biometrics", "-stub-url", stubURL + "/flaky",
+            "-test-token", stubToken, "-simulate-push", "yes"
+        ]
+        app.launch()
+        let settings = app.tabBars.buttons["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 10))
+        settings.tap()
+        let renew = app.buttons["settings-renew-button"]
+        XCTAssertTrue(renew.waitForExistence(timeout: 3))
+        XCTAssertTrue(renew.isHittable)
+        app.tabBars.buttons["Approvals"].tap()
+        settings.tap()
+        XCTAssertTrue(renew.waitForExistence(timeout: 3))
+        let registered = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "pushes active")).firstMatch
+        XCTAssertTrue(registered.waitForExistence(timeout: 12))
+    }
+
     func testFullHybridFlow() {
         let app = XCUIApplication()
         app.launchArguments = ["-reset", "-skip-biometrics", "-stub-url", stubURL]

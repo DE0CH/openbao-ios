@@ -3,6 +3,7 @@
 
 import json
 import sys
+import time
 import urllib.parse
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -125,6 +126,7 @@ STATE = {
         },
     },
     "devices": [],
+    "registration_attempts": 0,
 }
 
 
@@ -164,7 +166,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
-        path = parsed.path
+        path = parsed.path.removeprefix("/flaky")
         qs = urllib.parse.parse_qs(parsed.query)
 
         if path.startswith("/ui/"):
@@ -189,6 +191,8 @@ if (raw) {
             return
 
         if path == "/v1/sys/health":
+            if parsed.path.startswith("/flaky/"):
+                time.sleep(10)
             self.send_json(200, {"initialized": True, "sealed": False, "standby": False, "version": "2.7.4", "cluster_name": "openbao-jarvis4"})
             return
 
@@ -276,7 +280,7 @@ if (raw) {
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
-        path = parsed.path
+        path = parsed.path.removeprefix("/flaky")
         body = self.read_json()
 
         if path == "/v1/auth/token/renew-self":
@@ -314,6 +318,11 @@ if (raw) {
         if path == "/v1/sys/control-group/devices":
             if not self.require_auth():
                 return
+            if parsed.path.startswith("/flaky/"):
+                STATE["registration_attempts"] += 1
+                if STATE["registration_attempts"] == 1:
+                    self.send_json(503, {"errors": ["temporarily unavailable"]})
+                    return
             STATE["devices"] = [{"device_id": "dev-1", "device_name": body.get("device_name", "iPhone"), "environment": body.get("environment", "production"), "updated_at": CREATED}]
             self.send_json(200, {"data": {"registered": True, "apns_enabled": True, "device_id": "dev-1", "environment": "production"}})
             return
@@ -333,7 +342,7 @@ if (raw) {
 
     def do_PATCH(self):
         parsed = urllib.parse.urlparse(self.path)
-        path = parsed.path
+        path = parsed.path.removeprefix("/flaky")
         body = self.read_json()
         if path.startswith("/v1/secret/metadata/"):
             if not self.require_auth():
@@ -347,7 +356,7 @@ if (raw) {
 
     def do_DELETE(self):
         parsed = urllib.parse.urlparse(self.path)
-        path = parsed.path
+        path = parsed.path.removeprefix("/flaky")
         if path == "/v1/sys/control-group/devices":
             STATE["devices"] = []
             self.send_json(200, {"data": {"removed": True, "apns_enabled": True}})
